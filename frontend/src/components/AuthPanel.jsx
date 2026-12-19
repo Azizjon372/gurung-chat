@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertCircle,
   ArrowRight,
@@ -17,6 +17,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID || '340692785375-vtoim4rq4c13afjrm6kdm5voqupg0rj0.apps.googleusercontent.com'
 
 const INITIAL_SIGNUP = {
   firstName: '',
@@ -157,12 +160,62 @@ function PasswordStrength({ value }) {
   )
 }
 
-export default function AuthPanel({ onLogin, onSignup, onGoogleLogin, loading }) {
+export default function AuthPanel({
+  onLogin,
+  onSignup,
+  onGoogleLogin,
+  onGoogleError,
+  loading,
+}) {
   const [mode, setMode] = useState('login')
+  const [googleReady, setGoogleReady] = useState(() => Boolean(window.google?.accounts?.oauth2))
   const [showPassword, setShowPassword] = useState(false)
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })
   const [signupForm, setSignupForm] = useState(INITIAL_SIGNUP)
   const [errors, setErrors] = useState({})
+
+  useEffect(() => {
+    if (window.google?.accounts?.oauth2) return
+
+    const existing = document.querySelector('script[data-google-gis]')
+    if (existing) {
+      existing.addEventListener('load', () => setGoogleReady(true), { once: true })
+      return
+    }
+
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.dataset.googleGis = 'true'
+    script.addEventListener('load', () => setGoogleReady(true), { once: true })
+    document.head.appendChild(script)
+  }, [])
+
+  const handleGoogleClick = () => {
+    if (!window.google?.accounts?.oauth2) {
+      onGoogleError?.("Google tugmasi hali yuklanmadi. Birozdan so'ng urinib ko'ring.")
+      return
+    }
+
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: 'openid email profile',
+      callback: (response) => {
+        if (response?.access_token) {
+          onGoogleLogin?.(response.access_token)
+        } else if (response?.error && response.error !== 'popup_closed') {
+          onGoogleError?.("Google orqali kirish amalga oshmadi")
+        }
+      },
+      error_callback: (err) => {
+        if (err?.type !== 'popup_closed') {
+          onGoogleError?.("Google bilan ulanishda xato yuz berdi")
+        }
+      },
+    })
+    client.requestAccessToken({ prompt: 'select_account' })
+  }
 
   const handleLoginSubmit = (e) => {
     e.preventDefault()
@@ -335,7 +388,7 @@ export default function AuthPanel({ onLogin, onSignup, onGoogleLogin, loading })
             <span className="h-px flex-1 bg-border" />
           </div>
 
-          <GoogleButton onClick={onGoogleLogin} disabled={loading} />
+          <GoogleButton onClick={handleGoogleClick} disabled={loading} />
 
           <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="size-3.5 shrink-0 text-indigo-500" />
@@ -474,7 +527,7 @@ export default function AuthPanel({ onLogin, onSignup, onGoogleLogin, loading })
           </div>
 
           <div className="sm:col-span-2">
-            <GoogleButton onClick={onGoogleLogin} disabled={loading} />
+            <GoogleButton onClick={handleGoogleClick} disabled={loading} />
           </div>
         </form>
       )}

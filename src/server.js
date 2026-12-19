@@ -26,7 +26,9 @@ const ALLOWED_ORIGINS = (
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_ID =
+  process.env.GOOGLE_CLIENT_ID ||
+  "340692785375-vtoim4rq4c13afjrm6kdm5voqupg0rj0.apps.googleusercontent.com";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL;
 
@@ -49,6 +51,74 @@ function cleanNamePart(value, fallback) {
     .toLowerCase()
     .slice(0, 20);
   return letters.length >= 3 ? letters : fallback;
+}
+
+async function findOrCreateGoogleUser(googleProfile) {
+  const email = String(googleProfile.email).trim().toLowerCase();
+  const googleId = String(googleProfile.sub);
+
+  let user = await User.findOne({
+    $or: [{ googleId }, { email }],
+  });
+
+  if (user) {
+    let changed = false;
+
+    if (!user.googleId) {
+      user.googleId = googleId;
+      changed = true;
+    }
+
+    if (
+      googleProfile.picture &&
+      (!user.avatar || user.avatar.includes("blank-profile-picture"))
+    ) {
+      user.avatar = String(googleProfile.picture);
+      changed = true;
+    }
+
+    if (changed) {
+      await user.save();
+    }
+
+    return user;
+  }
+
+  const emailPrefix = email
+    .split("@")[0]
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase()
+    .slice(0, 20);
+
+  return User.create({
+    googleId,
+    firstName: cleanNamePart(
+      googleProfile.given_name || googleProfile.name,
+      emailPrefix.length >= 3 ? emailPrefix : "user"
+    ),
+    lastName: cleanNamePart(googleProfile.family_name, "member"),
+    email,
+    password: await bcrypt.hash(
+      crypto.randomBytes(24).toString("hex") + "Aa1!",
+      10
+    ),
+    avatar: googleProfile.picture || undefined,
+  });
+}
+
+async function createUserLogin(user, req) {
+  const token = jwt.sign({ userId: user._id }, JWT_SECRET, {
+    expiresIn: "1h",
+  });
+
+  await LoginLog.create({
+    user: user._id,
+    email: user.email,
+    ip: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
+
+  return token;
 }
 
 function getUserFromToken(req) {
@@ -188,6 +258,60 @@ app.post("/login", async (req, res) => {
   }
 });
 
+app.post("/auth/google", async (req, res) => {
+  try {
+    const accessToken = String(req.body?.access_token || "").trim();
+
+    if (!accessToken) {
+      throw new Error("access_token kiritilishi kerak");
+    }
+
+    const tokenInfoResponse = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(
+        accessToken
+      )}`
+    );
+    const tokenInfo = await tokenInfoResponse.json().catch(() => ({}));
+
+    if (
+      !tokenInfoResponse.ok ||
+      String(tokenInfo.aud || "") !== GOOGLE_CLIENT_ID ||
+      !tokenInfo.sub
+    ) {
+      return res.status(401).send("Google tokeni noto'g'ri");
+    }
+
+    const userInfoResponse = await fetch(
+      "https://www.googleapis.com/oauth2/v3/userinfo",
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    const googleProfile = await userInfoResponse.json().catch(() => ({}));
+
+    if (
+      !userInfoResponse.ok ||
+      String(googleProfile.sub || "") !== String(tokenInfo.sub) ||
+      !googleProfile.email ||
+      googleProfile.email_verified === false
+    ) {
+      return res
+        .status(401)
+        .send("Google akkaunt ma'lumotlarini olishning iloji bo'lmadi");
+    }
+
+    const user = await findOrCreateGoogleUser(googleProfile);
+    const token = await createUserLogin(user, req);
+
+    res.send({
+      message: "Login successful",
+      token,
+    });
+  } catch (error) {
+    res.status(400).send(error.message);
+  }
+});
+
 app.get("/auth/google", (req, res) => {
   const origin = getPublicOrigin(req);
 
@@ -304,65 +428,8 @@ app.get("/auth/google/callback", async (req, res) => {
       return;
     }
 
-    const email = String(googleProfile.email).trim().toLowerCase();
-    const googleId = String(googleProfile.sub);
-
-    let user = await User.findOne({
-      $or: [{ googleId }, { email }],
-    });
-
-    if (user) {
-      let changed = false;
-
-      if (!user.googleId) {
-        user.googleId = googleId;
-        changed = true;
-      }
-
-      if (
-        googleProfile.picture &&
-        (!user.avatar || user.avatar.includes("blank-profile-picture"))
-      ) {
-        user.avatar = String(googleProfile.picture);
-        changed = true;
-      }
-
-      if (changed) {
-        await user.save();
-      }
-    } else {
-      const emailPrefix = email
-        .split("@")[0]
-        .replace(/[^a-zA-Z]/g, "")
-        .toLowerCase()
-        .slice(0, 20);
-
-      user = await User.create({
-        googleId,
-        firstName: cleanNamePart(
-          googleProfile.given_name || googleProfile.name,
-          emailPrefix.length >= 3 ? emailPrefix : "user"
-        ),
-        lastName: cleanNamePart(googleProfile.family_name, "member"),
-        email,
-        password: await bcrypt.hash(
-          crypto.randomBytes(24).toString("hex") + "Aa1!",
-          10
-        ),
-        avatar: googleProfile.picture || undefined,
-      });
-    }
-
-    const token = jwt.sign({ userId: user._id }, JWT_SECRET, {
-      expiresIn: "1h",
-    });
-
-    await LoginLog.create({
-      user: user._id,
-      email: user.email,
-      ip: req.ip,
-      userAgent: req.headers["user-agent"],
-    });
+    const user = await findOrCreateGoogleUser(googleProfile);
+    const token = await createUserLogin(user, req);
 
     res.redirect(`${origin}/#google_token=${encodeURIComponent(token)}`);
   } catch (err) {

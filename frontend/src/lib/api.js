@@ -66,6 +66,13 @@ export async function login(data) {
   })
 }
 
+export async function googleLogin(accessToken) {
+  return requestJson('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ access_token: accessToken }),
+  })
+}
+
 export async function fetchProfile(token) {
   return requestJson('/profile', { headers: auth(token) })
 }

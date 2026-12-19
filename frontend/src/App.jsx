@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, MessageCircle, Moon, Sparkles, Sun, Users, Zap } from 'lucide-react'
-import { API_BASE, clearToken, fetchHealth, fetchProfile, getToken, login, setToken, signup } from '@/lib/api'
+import { clearToken, fetchHealth, fetchProfile, getToken, googleLogin, login, setToken, signup } from '@/lib/api'
 import AuthPanel from '@/components/AuthPanel'
 import ChatApp from '@/components/ChatApp'
 import { Button } from '@/components/ui/button'
@@ -52,7 +52,16 @@ const FEATURES = [
   { icon: Zap, text: 'Tez va jonli xabarlar' },
 ]
 
-function LoginPage({ dark, onToggleTheme, onLogin, onSignup, onGoogleLogin, loading, online }) {
+function LoginPage({
+  dark,
+  onToggleTheme,
+  onLogin,
+  onSignup,
+  onGoogleLogin,
+  onGoogleError,
+  loading,
+  online,
+}) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-slate-100 px-4 py-6 dark:bg-[#0a0a12] sm:px-6">
       <div className="pointer-events-none absolute inset-0">
@@ -164,7 +173,13 @@ function LoginPage({ dark, onToggleTheme, onLogin, onSignup, onGoogleLogin, load
                 </div>
                 <span className="font-semibold text-foreground">Gurung Chat</span>
               </div>
-              <AuthPanel onLogin={onLogin} onSignup={onSignup} onGoogleLogin={onGoogleLogin} loading={loading} />
+              <AuthPanel
+                onLogin={onLogin}
+                onSignup={onSignup}
+                onGoogleLogin={onGoogleLogin}
+                onGoogleError={onGoogleError}
+                loading={loading}
+              />
             </section>
           </div>
         </div>
@@ -270,8 +285,18 @@ export default function App() {
     }
   }
 
-  const handleGoogleLogin = () => {
-    window.location.assign(`${API_BASE}/auth/google`)
+  const handleGoogleLogin = async (accessToken) => {
+    setAuthBusy(true)
+    try {
+      const data = await googleLogin(accessToken)
+      setToken(data.token)
+      setAuthToken(data.token)
+      toast('Google orqali muvaffaqiyatli kirdingiz')
+    } catch (e) {
+      toast(e.message, 'error')
+    } finally {
+      setAuthBusy(false)
+    }
   }
 
   const handleLogout = () => {
@@ -290,6 +315,7 @@ export default function App() {
           onLogin={handleLogin}
           onSignup={handleSignup}
           onGoogleLogin={handleGoogleLogin}
+          onGoogleError={(message) => toast(message, 'error')}
           loading={authBusy}
           online={online}
         />
