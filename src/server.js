@@ -17,6 +17,7 @@ const crypto = require("node:crypto");
 
 const JWT_SECRET = process.env.JWT_SECRET || "gurung-social-application@2026";
 const TYPING_TTL_MS = 4000;
+const TOKEN_TTL = "30d";
 const PORT = process.env.PORT || 7777;
 const FRONTEND_DIST = path.join(__dirname, "..", "frontend", "dist");
 const ALLOWED_ORIGINS = (
@@ -108,7 +109,7 @@ async function findOrCreateGoogleUser(googleProfile) {
 
 async function createUserLogin(user, req) {
   const token = jwt.sign({ userId: user._id }, JWT_SECRET, {
-    expiresIn: "1h",
+    expiresIn: TOKEN_TTL,
   });
 
   await LoginLog.create({
@@ -238,7 +239,7 @@ app.post("/login", async (req, res) => {
     const token = await jwt.sign(
       { userId: user._id },
       JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: TOKEN_TTL }
     );
 
     await LoginLog.create({
@@ -309,6 +310,18 @@ app.post("/auth/google", async (req, res) => {
     });
   } catch (error) {
     res.status(400).send(error.message);
+  }
+});
+
+app.post("/auth/refresh", (req, res) => {
+  try {
+    const { userId } = getUserFromToken(req);
+    const token = jwt.sign({ userId }, JWT_SECRET, {
+      expiresIn: TOKEN_TTL,
+    });
+    res.send({ token });
+  } catch (error) {
+    res.status(401).send(error.message);
   }
 });
 

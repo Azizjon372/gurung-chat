@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, MessageCircle, Moon, Sparkles, Sun, Users, Zap } from 'lucide-react'
-import { clearToken, fetchHealth, fetchProfile, getToken, googleLogin, login, setToken, signup } from '@/lib/api'
+import {
+  clearToken,
+  fetchHealth,
+  fetchProfile,
+  getToken,
+  googleLogin,
+  login,
+  refreshAuthToken,
+  setToken,
+  signup,
+} from '@/lib/api'
 import AuthPanel from '@/components/AuthPanel'
 import ChatApp from '@/components/ChatApp'
 import { Button } from '@/components/ui/button'
@@ -222,12 +232,7 @@ export default function App() {
         const user = await fetchProfile(activeToken)
         setProfile(user)
       } catch (e) {
-        if (e.status === 401) {
-          clearToken()
-          setAuthToken(null)
-          setProfile(null)
-          toast('Sessiya tugagan, qaytadan kiring', 'error')
-        } else {
+        if (e.status !== 401) {
           toast(`Profilni yuklashda xato: ${e.message}`, 'error')
         }
       } finally {
@@ -256,6 +261,48 @@ export default function App() {
   useEffect(() => {
     loadProfile(token)
   }, [token, loadProfile])
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (!getToken()) return
+      clearToken()
+      setAuthToken(null)
+      setProfile(null)
+      toast('Sessiya muddati tugadi. Qaytadan kiring.', 'error')
+    }
+
+    window.addEventListener('auth:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('auth:unauthorized', onUnauthorized)
+  }, [toast])
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+
+    const refresh = async () => {
+      try {
+        const freshToken = await refreshAuthToken(token)
+        if (!cancelled && freshToken) {
+          setToken(freshToken)
+          setAuthToken(freshToken)
+        }
+      } catch {
+        // 401 xatosi auth:unauthorized hodisasi orqali ishlanadi
+      }
+    }
+
+    const timer = setInterval(refresh, 20 * 60 * 1000)
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [token])
 
   const handleLogin = async (credentials) => {
     setAuthBusy(true)

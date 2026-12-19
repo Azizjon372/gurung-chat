@@ -33,7 +33,14 @@ async function request(path, options = {}) {
   })
   const text = await res.text()
   if (!res.ok) {
-    const err = new Error(text || `Xato (${res.status})`)
+    let message = text || `Xato (${res.status})`
+    if (res.status === 401) {
+      if (message.includes('jwt expired')) {
+        message = 'Sessiya muddati tugadi. Qaytadan kiring.'
+      }
+      window.dispatchEvent(new Event('auth:unauthorized'))
+    }
+    const err = new Error(message)
     err.status = res.status
     throw err
   }
@@ -71,6 +78,15 @@ export async function googleLogin(accessToken) {
     method: 'POST',
     body: JSON.stringify({ access_token: accessToken }),
   })
+}
+
+export async function refreshAuthToken(token) {
+  const data = await requestJson('/auth/refresh', {
+    method: 'POST',
+    headers: auth(token),
+    body: JSON.stringify({}),
+  })
+  return data.token
 }
 
 export async function fetchProfile(token) {
