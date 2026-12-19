@@ -8,11 +8,10 @@ import {
   googleLogin,
   login,
   refreshAuthToken,
-  sendEmailCode,
   setToken,
   signup,
-  verifyEmailCode,
 } from '@/lib/api'
+import AdminPanel from '@/components/AdminPanel'
 import AuthPanel from '@/components/AuthPanel'
 import ChatApp from '@/components/ChatApp'
 import { Button } from '@/components/ui/button'
@@ -69,12 +68,11 @@ function LoginPage({
   onToggleTheme,
   onLogin,
   onSignup,
-  onSendEmailCode,
-  onVerifyEmailCode,
   onGoogleLogin,
   onGoogleError,
   loading,
   online,
+  notice,
 }) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-slate-100 px-4 py-6 dark:bg-[#0a0a12] sm:px-6">
@@ -187,11 +185,14 @@ function LoginPage({
                 </div>
                 <span className="font-semibold text-foreground">Gurung Chat</span>
               </div>
+              {notice && (
+                <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+                  {notice}
+                </div>
+              )}
               <AuthPanel
                 onLogin={onLogin}
                 onSignup={onSignup}
-                onSendEmailCode={onSendEmailCode}
-                onVerifyEmailCode={onVerifyEmailCode}
                 onGoogleLogin={onGoogleLogin}
                 onGoogleError={onGoogleError}
                 loading={loading}
@@ -217,6 +218,7 @@ export default function App() {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
+  const [authNotice, setAuthNotice] = useState('')
 
   const checkHealth = useCallback(async () => {
     try {
@@ -238,7 +240,12 @@ export default function App() {
         const user = await fetchProfile(activeToken)
         setProfile(user)
       } catch (e) {
-        if (e.status !== 401) {
+        if (e.status === 403) {
+          clearToken()
+          setAuthToken(null)
+          setProfile(null)
+          setAuthNotice(e.message)
+        } else if (e.status !== 401) {
           toast(`Profilni yuklashda xato: ${e.message}`, 'error')
         }
       } finally {
@@ -314,10 +321,12 @@ export default function App() {
     setAuthBusy(true)
     try {
       const data = await login(credentials)
+      setAuthNotice('')
       setToken(data.token)
       setAuthToken(data.token)
       toast('Tizimga muvaffaqiyatli kirdingiz')
     } catch (e) {
+      if (e.status === 403) setAuthNotice(e.message)
       toast(e.message, 'error')
     } finally {
       setAuthBusy(false)
@@ -338,44 +347,16 @@ export default function App() {
     }
   }
 
-  const handleSendEmailCode = async (email) => {
-    setAuthBusy(true)
-    try {
-      await sendEmailCode(email)
-      toast('Kod emailingizga yuborildi')
-      return true
-    } catch (e) {
-      toast(e.message, 'error')
-      return false
-    } finally {
-      setAuthBusy(false)
-    }
-  }
-
-  const handleVerifyEmailCode = async (email, code) => {
-    setAuthBusy(true)
-    try {
-      const data = await verifyEmailCode(email, code)
-      setToken(data.token)
-      setAuthToken(data.token)
-      toast('Tizimga muvaffaqiyatli kirdingiz')
-      return true
-    } catch (e) {
-      toast(e.message, 'error')
-      return false
-    } finally {
-      setAuthBusy(false)
-    }
-  }
-
   const handleGoogleLogin = async (accessToken) => {
     setAuthBusy(true)
     try {
       const data = await googleLogin(accessToken)
+      setAuthNotice('')
       setToken(data.token)
       setAuthToken(data.token)
       toast('Google orqali muvaffaqiyatli kirdingiz')
     } catch (e) {
+      if (e.status === 403) setAuthNotice(e.message)
       toast(e.message, 'error')
     } finally {
       setAuthBusy(false)
@@ -386,6 +367,7 @@ export default function App() {
     clearToken()
     setAuthToken(null)
     setProfile(null)
+    setAuthNotice('')
     toast('Tizimdan chiqdingiz')
   }
 
@@ -397,12 +379,11 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onLogin={handleLogin}
           onSignup={handleSignup}
-          onSendEmailCode={handleSendEmailCode}
-          onVerifyEmailCode={handleVerifyEmailCode}
           onGoogleLogin={handleGoogleLogin}
           onGoogleError={(message) => toast(message, 'error')}
           loading={authBusy}
           online={online}
+          notice={authNotice}
         />
       ) : loading && !profile ? (
         <div className="flex h-dvh items-center justify-center bg-background p-4">
@@ -421,15 +402,26 @@ export default function App() {
           </Card>
         </div>
       ) : profile ? (
-        <ChatApp
-          token={token}
-          profile={profile}
-          dark={dark}
-          onToggleTheme={toggleTheme}
-          onLogout={handleLogout}
-          toast={toast}
-          onProfileUpdate={setProfile}
-        />
+        profile.isAdmin ? (
+          <AdminPanel
+            token={token}
+            profile={profile}
+            dark={dark}
+            onToggleTheme={toggleTheme}
+            onLogout={handleLogout}
+            toast={toast}
+          />
+        ) : (
+          <ChatApp
+            token={token}
+            profile={profile}
+            dark={dark}
+            onToggleTheme={toggleTheme}
+            onLogout={handleLogout}
+            toast={toast}
+            onProfileUpdate={setProfile}
+          />
+        )
       ) : (
         <div className="flex h-dvh flex-col items-center justify-center gap-3 bg-background p-4 text-center">
           <p className="text-sm text-muted-foreground">Profil ma'lumotlarini yuklab bo'lmadi.</p>

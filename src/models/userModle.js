@@ -50,6 +50,10 @@ const userSchema = new Schema({
     type: [{ type: Schema.Types.ObjectId, ref: "user" }],
     default: [],
   },
+  isBlocked: {
+    type: Boolean,
+    default: false,
+  },
 
   email: {
     type: String,

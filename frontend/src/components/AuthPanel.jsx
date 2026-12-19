@@ -5,7 +5,6 @@ import {
   Check,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   Lock,
   LogIn,
@@ -164,28 +163,16 @@ function PasswordStrength({ value }) {
 export default function AuthPanel({
   onLogin,
   onSignup,
-  onSendEmailCode,
-  onVerifyEmailCode,
   onGoogleLogin,
   onGoogleError,
   loading,
 }) {
   const [mode, setMode] = useState('login')
-  const [loginMethod, setLoginMethod] = useState('password')
   const [googleReady, setGoogleReady] = useState(() => Boolean(window.google?.accounts?.oauth2))
   const [showPassword, setShowPassword] = useState(false)
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })
-  const [code, setCode] = useState('')
-  const [codeSent, setCodeSent] = useState(false)
-  const [resendLeft, setResendLeft] = useState(0)
   const [signupForm, setSignupForm] = useState(INITIAL_SIGNUP)
   const [errors, setErrors] = useState({})
-
-  useEffect(() => {
-    if (resendLeft <= 0) return
-    const timer = setTimeout(() => setResendLeft((s) => s - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [resendLeft])
 
   useEffect(() => {
     if (window.google?.accounts?.oauth2) return
@@ -230,24 +217,6 @@ export default function AuthPanel({
     client.requestAccessToken({ prompt: 'select_account' })
   }
 
-  const switchLoginMethod = (method) => {
-    setLoginMethod(method)
-    setCodeSent(false)
-    setCode('')
-    setResendLeft(0)
-    setErrors({})
-  }
-
-  const handleLoginEmailChange = (e) => {
-    const email = e.target.value
-    setLoginForm((f) => ({ ...f, email }))
-    if (loginMethod === 'code') {
-      setCodeSent(false)
-      setCode('')
-      setResendLeft(0)
-    }
-  }
-
   const handleLoginSubmit = (e) => {
     e.preventDefault()
 
@@ -263,36 +232,6 @@ export default function AuthPanel({
       email: loginForm.email.trim(),
       password: loginForm.password,
     })
-  }
-
-  const handleSendCode = async () => {
-    const email = loginForm.email.trim()
-    const next = {}
-    if (!email) next.email = 'Email kiritilmadi.'
-    else if (!EMAIL_RE.test(email)) next.email = "Email formati noto'g'ri."
-
-    setErrors(next)
-    if (Object.keys(next).length > 0) return
-
-    const ok = await onSendEmailCode?.(email)
-    if (ok) {
-      setCodeSent(true)
-      setCode('')
-      setResendLeft(60)
-    }
-  }
-
-  const handleVerifyCode = async (e) => {
-    e.preventDefault()
-    const email = loginForm.email.trim()
-    const value = code.trim()
-    const next = {}
-    if (!/^\d{6}$/.test(value)) next.code = "Kod 6 xonali bo'lishi kerak."
-
-    setErrors(next)
-    if (Object.keys(next).length > 0) return
-
-    await onVerifyEmailCode?.(email, value)
   }
 
   const handleSignupSubmit = async (e) => {
@@ -336,10 +275,6 @@ export default function AuthPanel({
 
   const switchMode = (next) => {
     setMode(next)
-    setLoginMethod('password')
-    setCodeSent(false)
-    setCode('')
-    setResendLeft(0)
     setShowPassword(false)
     setErrors({})
   }
@@ -393,46 +328,16 @@ export default function AuthPanel({
           {mode === 'login' ? 'Xush kelibsiz' : 'Hisob yarating'}
         </h2>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          {mode === 'login'
-            ? loginMethod === 'code'
-              ? 'Emailingizga 6 xonali tasdiqlash kodi yuboramiz.'
-              : 'Email va parolingizni kiriting.'
-            : "Bir daqiqada ro'yxatdan o'ting."}
+          {mode === 'login' ? 'Email va parolingizni kiriting.' : "Bir daqiqada ro'yxatdan o'ting."}
         </p>
       </div>
 
       {mode === 'login' ? (
         <form
-          onSubmit={loginMethod === 'code' ? handleVerifyCode : handleLoginSubmit}
+          onSubmit={handleLoginSubmit}
           noValidate
           className="mt-6 grid gap-4"
         >
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-muted/50 p-1 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => switchLoginMethod('password')}
-              className={cn(
-                'rounded-lg px-2 py-1.5 transition-colors',
-                loginMethod === 'password'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Parol bilan
-            </button>
-            <button
-              type="button"
-              onClick={() => switchLoginMethod('code')}
-              className={cn(
-                'rounded-lg px-2 py-1.5 transition-colors',
-                loginMethod === 'code'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Emailga kod
-            </button>
-          </div>
           {errorBanner}
           <Field icon={Mail} htmlFor="login-email" label="Email" error={errors.email}>
             <Input
@@ -440,119 +345,45 @@ export default function AuthPanel({
               type="email"
               autoComplete="email"
               value={loginForm.email}
-              onChange={handleLoginEmailChange}
+              onChange={(e) => setLoginForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="email@example.com"
               aria-invalid={!!errors.email}
               className={cn(inputClass, errors.email && errorInputClass)}
             />
           </Field>
 
-          {loginMethod === 'password' ? (
-            <>
-              <Field icon={Lock} htmlFor="login-password" label="Parol" error={errors.password}>
-                <Input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={loginForm.password}
-                  onChange={(e) => setLoginForm((f) => ({ ...f, password: e.target.value }))}
-                  placeholder="Parolingiz"
-                  aria-invalid={!!errors.password}
-                  className={cn(inputClass, 'pr-10', errors.password && errorInputClass)}
-                />
-                <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((s) => !s)} />
-              </Field>
+          <Field icon={Lock} htmlFor="login-password" label="Parol" error={errors.password}>
+            <Input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={loginForm.password}
+              onChange={(e) => setLoginForm((f) => ({ ...f, password: e.target.value }))}
+              placeholder="Parolingiz"
+              aria-invalid={!!errors.password}
+              className={cn(inputClass, 'pr-10', errors.password && errorInputClass)}
+            />
+            <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((s) => !s)} />
+          </Field>
 
-              <Button
-                type="submit"
-                size="lg"
-                disabled={loading}
-                className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] [&_svg]:size-4"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="animate-spin" />
-                    Kirilmoqda…
-                  </>
-                ) : (
-                  <>
-                    Kirish
-                    <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
-                  </>
-                )}
-              </Button>
-            </>
-          ) : !codeSent ? (
-            <Button
-              type="button"
-              size="lg"
-              disabled={loading}
-              onClick={handleSendCode}
-              className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] [&_svg]:size-4"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="animate-spin" />
-                  Yuborilmoqda…
-                </>
-              ) : (
-                <>
-                  Kod yuborish
-                  <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
-                </>
-              )}
-            </Button>
-          ) : (
-            <>
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck className="size-3.5 shrink-0" />
-                Kod {loginForm.email.trim()} manziliga yuborildi. 10 daqiqa amal qiladi.
-              </div>
-              <Field icon={KeyRound} htmlFor="login-code" label="Tasdiqlash kodi" error={errors.code}>
-                <Input
-                  id="login-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="123456"
-                  aria-invalid={!!errors.code}
-                  className={cn(
-                    inputClass,
-                    'font-semibold tracking-[0.4em]',
-                    errors.code && errorInputClass,
-                  )}
-                />
-              </Field>
-              <Button
-                type="submit"
-                size="lg"
-                disabled={loading}
-                className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] [&_svg]:size-4"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="animate-spin" />
-                    Tekshirilmoqda…
-                  </>
-                ) : (
-                  <>
-                    Tasdiqlash va kirish
-                    <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
-                  </>
-                )}
-              </Button>
-              <button
-                type="button"
-                disabled={loading || resendLeft > 0}
-                onClick={handleSendCode}
-                className="text-center text-xs font-medium text-indigo-600 hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline dark:text-indigo-400"
-              >
-                {resendLeft > 0 ? `Kodni qayta yuborish (${resendLeft}s)` : 'Kodni qayta yuborish'}
-              </button>
-            </>
-          )}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={loading}
+            className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] [&_svg]:size-4"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="animate-spin" />
+                Kirilmoqda…
+              </>
+            ) : (
+              <>
+                Kirish
+                <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
+              </>
+            )}
+          </Button>
 
           <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="h-px flex-1 bg-border" />

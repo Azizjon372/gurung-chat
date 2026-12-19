@@ -73,20 +73,6 @@ export async function login(data) {
   })
 }
 
-export async function sendEmailCode(email) {
-  return request('/auth/email/send', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  })
-}
-
-export async function verifyEmailCode(email, code) {
-  return requestJson('/auth/email/verify', {
-    method: 'POST',
-    body: JSON.stringify({ email, code }),
-  })
-}
-
 export async function googleLogin(accessToken) {
   return requestJson('/auth/google', {
     method: 'POST',
@@ -242,4 +228,29 @@ export async function removeConversationMember(token, id, userId) {
 export async function fetchLoginHistory(token) {
   const data = await requestJson('/login-history', { headers: auth(token) })
   return data.logins ?? []
+}
+
+export async function fetchAdminStats(token) {
+  return requestJson('/admin/stats', { headers: auth(token) })
+}
+
+export async function fetchAdminUsers(token, search = '') {
+  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''
+  const data = await requestJson(`/admin/users${query}`, { headers: auth(token) })
+  return data.users ?? []
+}
+
+export async function blockAdminUser(token, userId) {
+  return requestJson(`/admin/users/${userId}/block`, {
+    method: 'POST',
+    headers: auth(token),
+    body: JSON.stringify({}),
+  })
+}
+
+export async function unblockAdminUser(token, userId) {
+  return requestJson(`/admin/users/${userId}/block`, {
+    method: 'DELETE',
+    headers: auth(token),
+  })
 }

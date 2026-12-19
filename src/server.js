@@ -10,20 +10,20 @@ const { LoginLog } = require("./models/loginLogModel.js");
 const { TypingStatus } = require("./models/typingModel.js");
 const { Conversation } = require("./models/conversationModel.js");
 const { setupSmsCollection } = require("./models/smsCollection.js");
-const { EmailLoginCode } = require("./models/emailLoginCodeModel.js");
-const { sendLoginCodeEmail } = require("./utils/mail.js");
 const app = express();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("node:crypto");
+const mongoose = require("mongoose");
 
 const JWT_SECRET = process.env.JWT_SECRET || "gurung-social-application@2026";
 const TYPING_TTL_MS = 4000;
 const TOKEN_TTL = "30d";
-const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
-const EMAIL_CODE_RESEND_MS = 60 * 1000;
-const EMAIL_CODE_MAX_ATTEMPTS = 5;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "azizravshanov255@gmail.com")
+  .trim()
+  .toLowerCase();
+const BLOCKED_MESSAGE =
+  "Hisobingizda shubhali harakatlar aniqlandi. Hisobingiz bloklangan.";
 const PORT = process.env.PORT || 7777;
 const FRONTEND_DIST = path.join(__dirname, "..", "frontend", "dist");
 const ALLOWED_ORIGINS = (
@@ -136,12 +136,6 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function findUserByEmail(email) {
-  return User.findOne({
-    email: { $regex: `^${escapeRegex(email)}$`, $options: "i" },
-  });
-}
-
 function getUserFromToken(req) {
   const authHeader = req.headers.authorization;
   const token =
@@ -154,6 +148,31 @@ function getUserFromToken(req) {
   }
 
   return jwt.verify(token, JWT_SECRET);
+}
+
+function isAdminEmail(email) {
+  return normalizeEmail(email) === ADMIN_EMAIL;
+}
+
+async function getAdminFromRequest(req) {
+  let userId;
+  try {
+    ({ userId } = getUserFromToken(req));
+  } catch {
+    const error = new Error("Ruxsat yo'q");
+    error.status = 401;
+    throw error;
+  }
+
+  const user = await User.findById(userId).select("email isBlocked").lean();
+
+  if (!user || !isAdminEmail(user.email) || user.isBlocked) {
+    const error = new Error("Ruxsat yo'q");
+    error.status = 403;
+    throw error;
+  }
+
+  return user;
 }
 
 app.use(express.json({ limit: "5mb" }));
@@ -175,6 +194,29 @@ app.use(
 
 app.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
+  next();
+});
+
+app.use(async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    next();
+    return;
+  }
+
+  try {
+    const { userId } = jwt.verify(authHeader.split(" ")[1], JWT_SECRET);
+    const user = await User.findById(userId).select("isBlocked").lean();
+
+    if (user && user.isBlocked) {
+      res.status(403).send(BLOCKED_MESSAGE);
+      return;
+    }
+  } catch {
+    // Noto'g'ri yoki eskirgan token — keyingi handler xatoni qaytaradi
+  }
+
   next();
 });
 
@@ -256,6 +298,11 @@ app.post("/login", async (req, res) => {
       throw new Error("Incorrect password");
     }
 
+    if (user.isBlocked) {
+      res.status(403).send(BLOCKED_MESSAGE);
+      return;
+    }
+
     const token = await jwt.sign(
       { userId: user._id },
       JWT_SECRET,
@@ -274,115 +321,6 @@ app.post("/login", async (req, res) => {
       token,
     });
 
-  } catch (error) {
-    res.status(400).send(error.message);
-  }
-});
-
-app.post("/auth/email/send", async (req, res) => {
-  try {
-    const email = normalizeEmail(req.body?.email);
-
-    if (!email || !EMAIL_RE.test(email)) {
-      return res.status(400).send("Email formati noto'g'ri");
-    }
-
-    const user = await findUserByEmail(email);
-
-    if (!user) {
-      return res
-        .status(404)
-        .send("Bu email ro'yxatdan o'tmagan. Avval ro'yxatdan o'ting.");
-    }
-
-    const existing = await EmailLoginCode.findOne({ email });
-
-    if (
-      existing &&
-      Date.now() - new Date(existing.sentAt).getTime() < EMAIL_CODE_RESEND_MS
-    ) {
-      return res
-        .status(429)
-        .send("Kod yaqinda yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring.");
-    }
-
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-    const codeHash = await bcrypt.hash(code, 10);
-
-    await EmailLoginCode.findOneAndUpdate(
-      { email },
-      {
-        email,
-        codeHash,
-        attempts: 0,
-        sentAt: new Date(),
-        expiresAt: new Date(Date.now() + EMAIL_CODE_TTL_MS),
-      },
-      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
-    );
-
-    try {
-      await sendLoginCodeEmail(email, code);
-    } catch (mailError) {
-      await EmailLoginCode.deleteOne({ email });
-      throw mailError;
-    }
-
-    res.send("Kod emailingizga yuborildi");
-  } catch (error) {
-    res.status(400).send(error.message);
-  }
-});
-
-app.post("/auth/email/verify", async (req, res) => {
-  try {
-    const email = normalizeEmail(req.body?.email);
-    const code = String(req.body?.code || "").trim();
-
-    if (!email || !EMAIL_RE.test(email)) {
-      return res.status(400).send("Email formati noto'g'ri");
-    }
-
-    if (!/^\d{6}$/.test(code)) {
-      return res.status(400).send("Kod 6 xonali bo'lishi kerak");
-    }
-
-    const record = await EmailLoginCode.findOne({ email });
-
-    if (!record || new Date(record.expiresAt).getTime() < Date.now()) {
-      if (record) {
-        await EmailLoginCode.deleteOne({ _id: record._id });
-      }
-      return res.status(400).send("Kod muddati tugagan. Qaytadan kod so'rang.");
-    }
-
-    if (record.attempts >= EMAIL_CODE_MAX_ATTEMPTS) {
-      await EmailLoginCode.deleteOne({ _id: record._id });
-      return res.status(400).send("Juda ko'p noto'g'ri urinish. Yangi kod so'rang.");
-    }
-
-    const isCorrect = await bcrypt.compare(code, record.codeHash);
-
-    if (!isCorrect) {
-      record.attempts += 1;
-      await record.save();
-      return res.status(400).send("Kod noto'g'ri");
-    }
-
-    await EmailLoginCode.deleteOne({ _id: record._id });
-
-    const user = await findUserByEmail(email);
-
-    if (!user) {
-      return res.status(404).send("Bu email ro'yxatdan o'tmagan");
-    }
-
-    const token = await createUserLogin(user, req);
-
-    res.send({
-      message: "Login successful",
-      token,
-    });
   } catch (error) {
     res.status(400).send(error.message);
   }
@@ -431,6 +369,11 @@ app.post("/auth/google", async (req, res) => {
     }
 
     const user = await findOrCreateGoogleUser(googleProfile);
+
+    if (user.isBlocked) {
+      return res.status(403).send(BLOCKED_MESSAGE);
+    }
+
     const token = await createUserLogin(user, req);
 
     res.send({
@@ -442,9 +385,19 @@ app.post("/auth/google", async (req, res) => {
   }
 });
 
-app.post("/auth/refresh", (req, res) => {
+app.post("/auth/refresh", async (req, res) => {
   try {
     const { userId } = getUserFromToken(req);
+    const user = await User.findById(userId).select("isBlocked").lean();
+
+    if (!user) {
+      return res.status(401).send("Token is not valid");
+    }
+
+    if (user.isBlocked) {
+      return res.status(403).send(BLOCKED_MESSAGE);
+    }
+
     const token = jwt.sign({ userId }, JWT_SECRET, {
       expiresIn: TOKEN_TTL,
     });
@@ -571,6 +524,12 @@ app.get("/auth/google/callback", async (req, res) => {
     }
 
     const user = await findOrCreateGoogleUser(googleProfile);
+
+    if (user.isBlocked) {
+      fail(BLOCKED_MESSAGE);
+      return;
+    }
+
     const token = await createUserLogin(user, req);
 
     res.redirect(`${origin}/#google_token=${encodeURIComponent(token)}`);
@@ -598,14 +557,14 @@ app.get("/profile", async (req, res) => {
     const { userId } = decodedToken;
 
     const user = await User.findById({ _id: userId })
-      .select("-password -email")
+      .select("-password")
       .lean();
 
     if (!user) {
       throw new Error("Token is not valid");
     }
 
-    res.send(user);
+    res.send({ ...user, isAdmin: isAdminEmail(user.email) });
 
   } catch (error) {
     res.status(401).send(error.message);
@@ -1522,6 +1481,139 @@ app.delete("/conversations/:id/members/:userId", async (req, res) => {
     res.send({ conversation });
   } catch (error) {
     res.status(400).send(error.message);
+  }
+});
+
+function sendAdminError(res, error) {
+  res.status(error.status || 400).send(error.message);
+}
+
+app.get("/admin/stats", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const weekAgoOid = mongoose.Types.ObjectId.createFromTime(
+      Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000)
+    );
+
+    const [
+      totalUsers,
+      blockedUsers,
+      totalMessages,
+      totalConversations,
+      totalFollowRequests,
+      pendingFollowRequests,
+      totalLogins,
+      logins24h,
+      newUsers7d,
+    ] = await Promise.all([
+      User.countDocuments({}),
+      User.countDocuments({ isBlocked: true }),
+      Message.countDocuments({}),
+      Conversation.countDocuments({}),
+      FollowRequest.countDocuments({}),
+      FollowRequest.countDocuments({ status: "pending" }),
+      LoginLog.countDocuments({}),
+      LoginLog.countDocuments({ loginAt: { $gte: dayAgo } }),
+      User.countDocuments({ _id: { $gte: weekAgoOid } }),
+    ]);
+
+    res.send({
+      totalUsers,
+      blockedUsers,
+      totalMessages,
+      totalConversations,
+      totalFollowRequests,
+      pendingFollowRequests,
+      totalLogins,
+      logins24h,
+      newUsers7d,
+    });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
+app.get("/admin/users", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const search = String(req.query.search || "").trim().slice(0, 60);
+    const filter = {};
+
+    if (search) {
+      filter.$or = [
+        { firstName: { $regex: escapeRegex(search), $options: "i" } },
+        { lastName: { $regex: escapeRegex(search), $options: "i" } },
+        { username: { $regex: escapeRegex(search), $options: "i" } },
+        { email: { $regex: escapeRegex(search), $options: "i" } },
+      ];
+    }
+
+    const users = await User.find(filter)
+      .select("firstName lastName username email avatar isBlocked role googleId")
+      .sort({ _id: -1 })
+      .limit(300)
+      .lean();
+
+    res.send({
+      users: users.map((user) => ({
+        _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        username: user.username || "",
+        email: user.email,
+        avatar: user.avatar,
+        isBlocked: Boolean(user.isBlocked),
+        isAdmin: isAdminEmail(user.email),
+        hasGoogle: Boolean(user.googleId),
+        role: user.role || "",
+        createdAt: user._id.getTimestamp(),
+      })),
+    });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
+app.post("/admin/users/:id/block", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const target = await User.findById(req.params.id).select("email").lean();
+
+    if (!target) {
+      return res.status(404).send("Foydalanuvchi topilmadi");
+    }
+
+    if (isAdminEmail(target.email)) {
+      return res.status(400).send("Adminni bloklab bo'lmaydi");
+    }
+
+    await User.updateOne({ _id: req.params.id }, { $set: { isBlocked: true } });
+    res.send({ ok: true });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
+app.delete("/admin/users/:id/block", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const result = await User.updateOne(
+      { _id: req.params.id },
+      { $set: { isBlocked: false } }
+    );
+
+    if (!result.matchedCount) {
+      return res.status(404).send("Foydalanuvchi topilmadi");
+    }
+
+    res.send({ ok: true });
+  } catch (error) {
+    sendAdminError(res, error);
   }
 });
 
