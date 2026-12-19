@@ -68,6 +68,45 @@ function Field({ icon: Icon, htmlFor, label, error, children }) {
   )
 }
 
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.76-2.11-6.7-4.94H1.3v3.09A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.3 14.31a7.2 7.2 0 0 1 0-4.62V6.6H1.3a12 12 0 0 0 0 10.8l4-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.76 0 3.34.61 4.58 1.79l3.43-3.43C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.6l4 3.09c.94-2.83 3.58-4.94 6.7-4.94z"
+      />
+    </svg>
+  )
+}
+
+function GoogleButton({ onClick, disabled }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      onClick={onClick}
+      disabled={disabled}
+      className="h-11 w-full rounded-xl border-border/70 bg-background/80 font-medium shadow-none transition-all duration-200 hover:border-indigo-300 hover:bg-background active:scale-[0.98] [&_svg]:size-4"
+    >
+      <GoogleIcon />
+      Google bilan davom etish
+    </Button>
+  )
+}
+
 function PasswordToggle({ shown, onToggle }) {
   return (
     <button
@@ -118,7 +157,7 @@ function PasswordStrength({ value }) {
   )
 }
 
-export default function AuthPanel({ onLogin, onSignup, loading }) {
+export default function AuthPanel({ onLogin, onSignup, onGoogleLogin, loading }) {
   const [mode, setMode] = useState('login')
   const [showPassword, setShowPassword] = useState(false)
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })
@@ -290,6 +329,14 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
             )}
           </Button>
 
+          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="h-px flex-1 bg-border" />
+            yoki
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <GoogleButton onClick={onGoogleLogin} disabled={loading} />
+
           <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="size-3.5 shrink-0 text-indigo-500" />
             Ma'lumotlaringiz shifrlangan sessiya orqali xavfsiz saqlanadi.
@@ -419,6 +466,16 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               </>
             )}
           </Button>
+
+          <div className="flex items-center gap-3 text-[11px] text-muted-foreground sm:col-span-2">
+            <span className="h-px flex-1 bg-border" />
+            yoki
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <div className="sm:col-span-2">
+            <GoogleButton onClick={onGoogleLogin} disabled={loading} />
+          </div>
         </form>
       )}
     </div>

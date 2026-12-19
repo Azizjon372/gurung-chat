@@ -63,12 +63,18 @@ const userSchema = new Schema({
       }
     },
   },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
+  },
   password: {
     type: String,
     required: true,
     minLength: 6,
     validate(value) {
-      if (!validator.isStrongPassword(value)) {
+      if (value && !validator.isStrongPassword(value)) {
         throw new Error(
           "parol yetarlicha kuchli bo'lishi kerak, kamida 1 ta katta harf, 1 ta kichik harf, 1 ta raqam va 1 ta maxsus belgi bo'lishi kerak",
         );
@@ -94,8 +100,8 @@ const userSchema = new Schema({
   },
   phoneNumber: {
     type: String,
-    required: true,
     unique: true,
+    sparse: true,
   },
   skills: {
     type: [String],
@@ -104,9 +110,8 @@ const userSchema = new Schema({
 
   gender: {
     type: String,
-    required: true,
     validate(value) {
-      if (!["male", "female"].includes(value)) {
+      if (value && !["male", "female"].includes(value)) {
         throw new Error(
           "jinsni tanlash majburiy, siz yoki erkak yoki ayol bolishingiz kerak",
         );

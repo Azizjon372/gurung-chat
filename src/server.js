@@ -13,6 +13,7 @@ const { setupSmsCollection } = require("./models/smsCollection.js");
 const app = express();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const crypto = require("node:crypto");
 
 const JWT_SECRET = process.env.JWT_SECRET || "gurung-social-application@2026";
 const TYPING_TTL_MS = 4000;
@@ -24,6 +25,31 @@ const ALLOWED_ORIGINS = (
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL;
+
+function getPublicOrigin(req) {
+  const configured = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL;
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  return `${req.protocol}://${req.get("host")}`;
+}
+
+function getGoogleRedirectUri(req) {
+  return GOOGLE_CALLBACK_URL || `${getPublicOrigin(req)}/auth/google/callback`;
+}
+
+function cleanNamePart(value, fallback) {
+  const letters = String(value || "")
+    .normalize("NFKD")
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase()
+    .slice(0, 20);
+  return letters.length >= 3 ? letters : fallback;
+}
 
 function getUserFromToken(req) {
   const authHeader = req.headers.authorization;
@@ -159,6 +185,189 @@ app.post("/login", async (req, res) => {
 
   } catch (error) {
     res.status(400).send(error.message);
+  }
+});
+
+app.get("/auth/google", (req, res) => {
+  const origin = getPublicOrigin(req);
+
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+    res.redirect(
+      `${origin}/#google_error=${encodeURIComponent(
+        "Google login sozlanmagan. GOOGLE_CLIENT_ID va GOOGLE_CLIENT_SECRET ni qo'shing."
+      )}`
+    );
+    return;
+  }
+
+  const state = jwt.sign(
+    {
+      purpose: "google_oauth",
+      nonce: crypto.randomBytes(16).toString("hex"),
+    },
+    JWT_SECRET,
+    { expiresIn: "10m" }
+  );
+
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: getGoogleRedirectUri(req),
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    prompt: "select_account",
+    access_type: "online",
+  });
+
+  res.redirect(
+    `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+  );
+});
+
+app.get("/auth/google/callback", async (req, res) => {
+  const origin = getPublicOrigin(req);
+  const fail = (message) =>
+    res.redirect(`${origin}/#google_error=${encodeURIComponent(message)}`);
+
+  try {
+    const { code, state, error } = req.query || {};
+
+    if (error) {
+      fail(
+        error === "access_denied"
+          ? "Google orqali kirish bekor qilindi"
+          : "Google orqali kirish amalga oshmadi"
+      );
+      return;
+    }
+
+    if (!code || !state) {
+      fail("Google javobi to'liq emas");
+      return;
+    }
+
+    try {
+      const decodedState = jwt.verify(String(state), JWT_SECRET);
+      if (decodedState?.purpose !== "google_oauth") {
+        throw new Error("Invalid state");
+      }
+    } catch {
+      fail("Kirish so'rovi eskirgan. Qaytadan urinib ko'ring.");
+      return;
+    }
+
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      fail("Google login sozlanmagan");
+      return;
+    }
+
+    const redirectUri = getGoogleRedirectUri(req);
+
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+      }),
+    });
+    const tokenData = await tokenResponse.json().catch(() => ({}));
+
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      console.error(
+        "Google token exchange failed:",
+        tokenData?.error,
+        tokenData?.error_description
+      );
+      fail("Google bilan ulanishda xato yuz berdi");
+      return;
+    }
+
+    const userInfoResponse = await fetch(
+      "https://www.googleapis.com/oauth2/v3/userinfo",
+      {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      }
+    );
+    const googleProfile = await userInfoResponse.json().catch(() => ({}));
+
+    if (
+      !userInfoResponse.ok ||
+      !googleProfile.sub ||
+      !googleProfile.email ||
+      googleProfile.email_verified === false
+    ) {
+      fail("Google akkaunt ma'lumotlarini olishning iloji bo'lmadi");
+      return;
+    }
+
+    const email = String(googleProfile.email).trim().toLowerCase();
+    const googleId = String(googleProfile.sub);
+
+    let user = await User.findOne({
+      $or: [{ googleId }, { email }],
+    });
+
+    if (user) {
+      let changed = false;
+
+      if (!user.googleId) {
+        user.googleId = googleId;
+        changed = true;
+      }
+
+      if (
+        googleProfile.picture &&
+        (!user.avatar || user.avatar.includes("blank-profile-picture"))
+      ) {
+        user.avatar = String(googleProfile.picture);
+        changed = true;
+      }
+
+      if (changed) {
+        await user.save();
+      }
+    } else {
+      const emailPrefix = email
+        .split("@")[0]
+        .replace(/[^a-zA-Z]/g, "")
+        .toLowerCase()
+        .slice(0, 20);
+
+      user = await User.create({
+        googleId,
+        firstName: cleanNamePart(
+          googleProfile.given_name || googleProfile.name,
+          emailPrefix.length >= 3 ? emailPrefix : "user"
+        ),
+        lastName: cleanNamePart(googleProfile.family_name, "member"),
+        email,
+        password: await bcrypt.hash(
+          crypto.randomBytes(24).toString("hex") + "Aa1!",
+          10
+        ),
+        avatar: googleProfile.picture || undefined,
+      });
+    }
+
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, {
+      expiresIn: "1h",
+    });
+
+    await LoginLog.create({
+      user: user._id,
+      email: user.email,
+      ip: req.ip,
+      userAgent: req.headers["user-agent"],
+    });
+
+    res.redirect(`${origin}/#google_token=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error("Google login error:", err?.message);
+    fail("Google orqali kirishda xatolik yuz berdi");
   }
 });
 

@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check, MessageCircle, Moon, Sparkles, Sun, Users, Zap } from 'lucide-react'
-import { clearToken, fetchHealth, fetchProfile, getToken, login, setToken, signup } from '@/lib/api'
+import { API_BASE, clearToken, fetchHealth, fetchProfile, getToken, login, setToken, signup } from '@/lib/api'
 import AuthPanel from '@/components/AuthPanel'
 import ChatApp from '@/components/ChatApp'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
 const THEME_KEY = 'theme'
+
+function takeGoogleResult() {
+  const hash = window.location.hash.replace(/^#/, '')
+  if (!hash) return null
+  const params = new URLSearchParams(hash)
+  const googleToken = params.get('google_token')
+  const googleError = params.get('google_error')
+  if (!googleToken && !googleError) return null
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  return { token: googleToken, error: googleError }
+}
+
+const INITIAL_GOOGLE = takeGoogleResult()
 
 function useTheme() {
   const [dark, setDark] = useState(() => {
@@ -39,7 +52,7 @@ const FEATURES = [
   { icon: Zap, text: 'Tez va jonli xabarlar' },
 ]
 
-function LoginPage({ dark, onToggleTheme, onLogin, onSignup, loading, online }) {
+function LoginPage({ dark, onToggleTheme, onLogin, onSignup, onGoogleLogin, loading, online }) {
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-slate-100 px-4 py-6 dark:bg-[#0a0a12] sm:px-6">
       <div className="pointer-events-none absolute inset-0">
@@ -151,7 +164,7 @@ function LoginPage({ dark, onToggleTheme, onLogin, onSignup, loading, online }) 
                 </div>
                 <span className="font-semibold text-foreground">Gurung Chat</span>
               </div>
-              <AuthPanel onLogin={onLogin} onSignup={onSignup} loading={loading} />
+              <AuthPanel onLogin={onLogin} onSignup={onSignup} onGoogleLogin={onGoogleLogin} loading={loading} />
             </section>
           </div>
         </div>
@@ -169,7 +182,7 @@ export default function App() {
   const [toasts, toast] = useToasts()
 
   const [online, setOnline] = useState(null)
-  const [token, setAuthToken] = useState(() => getToken())
+  const [token, setAuthToken] = useState(() => INITIAL_GOOGLE?.token || getToken())
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
@@ -216,6 +229,16 @@ export default function App() {
   }, [checkHealth])
 
   useEffect(() => {
+    if (!INITIAL_GOOGLE) return
+    if (INITIAL_GOOGLE.token) {
+      setToken(INITIAL_GOOGLE.token)
+      toast('Google orqali muvaffaqiyatli kirdingiz')
+    } else if (INITIAL_GOOGLE.error) {
+      toast(INITIAL_GOOGLE.error, 'error')
+    }
+  }, [toast])
+
+  useEffect(() => {
     loadProfile(token)
   }, [token, loadProfile])
 
@@ -247,6 +270,10 @@ export default function App() {
     }
   }
 
+  const handleGoogleLogin = () => {
+    window.location.assign(`${API_BASE}/auth/google`)
+  }
+
   const handleLogout = () => {
     clearToken()
     setAuthToken(null)
@@ -262,6 +289,7 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onLogin={handleLogin}
           onSignup={handleSignup}
+          onGoogleLogin={handleGoogleLogin}
           loading={authBusy}
           online={online}
         />
