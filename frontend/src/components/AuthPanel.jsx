@@ -1,5 +1,19 @@
 import { useState } from 'react'
-import { ArrowRight, Eye, EyeOff, Lock, LogIn, Mail, Phone, User, UserPlus } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  LogIn,
+  Mail,
+  Phone,
+  ShieldCheck,
+  User,
+  UserPlus,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -14,7 +28,7 @@ const INITIAL_SIGNUP = {
 }
 
 const inputClass =
-  'h-11 rounded-xl border-border/70 bg-background/80 pl-10 shadow-none transition focus-visible:border-indigo-400 focus-visible:ring-4 focus-visible:ring-indigo-500/15'
+  'h-11 rounded-xl border-border/70 bg-background/80 pl-10 shadow-none transition-all duration-200 focus-visible:border-indigo-400 focus-visible:bg-background focus-visible:ring-4 focus-visible:ring-indigo-500/15'
 
 const errorInputClass =
   'border-destructive/70 focus-visible:border-destructive focus-visible:ring-destructive/15'
@@ -22,22 +36,34 @@ const errorInputClass =
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const STRONG_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/
 
+const PASSWORD_CHECKS = [
+  { label: '6+ belgi', test: (v) => v.length >= 6 },
+  { label: 'Katta harf', test: (v) => /[A-Z]/.test(v) },
+  { label: 'Raqam', test: (v) => /\d/.test(v) },
+  { label: 'Maxsus belgi', test: (v) => /[^A-Za-z0-9]/.test(v) },
+]
+
 function Field({ icon: Icon, htmlFor, label, error, children }) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={htmlFor} className="text-xs font-medium tracking-wide text-muted-foreground">
+      <Label htmlFor={htmlFor} className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
         {label}
       </Label>
-      <div className="relative">
+      <div className="group relative">
         <Icon
           className={cn(
-            'pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground',
-            error && 'text-destructive',
+            'pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-indigo-500',
+            error && 'text-destructive group-focus-within:text-destructive',
           )}
         />
         {children}
       </div>
-      {error && <p className="text-[11px] font-medium text-destructive">{error}</p>}
+      {error && (
+        <p className="flex items-center gap-1 text-[11px] font-medium text-destructive">
+          <AlertCircle className="size-3" />
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -52,6 +78,43 @@ function PasswordToggle({ shown, onToggle }) {
     >
       {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
     </button>
+  )
+}
+
+function PasswordStrength({ value }) {
+  const passed = PASSWORD_CHECKS.filter((c) => c.test(value)).length
+  const colors = ['bg-slate-300 dark:bg-slate-600', 'bg-rose-500', 'bg-amber-500', 'bg-sky-500', 'bg-emerald-500']
+  const labels = ['', 'Juda zaif', 'Zaif', 'Yaxshi', 'Kuchli']
+
+  return (
+    <div className="space-y-2 rounded-xl border border-border/60 bg-muted/40 p-3">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-muted-foreground">Parol kuchi</span>
+        <span className="font-semibold text-foreground">{value ? labels[passed] : '—'}</span>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {[0, 1, 2, 3].map((i) => (
+          <span
+            key={i}
+            className={cn(
+              'h-1.5 rounded-full transition-all duration-300',
+              i < passed ? colors[passed] : 'bg-border',
+            )}
+          />
+        ))}
+      </div>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        {PASSWORD_CHECKS.map((c) => {
+          const ok = c.test(value)
+          return (
+            <li key={c.label} className={cn('flex items-center gap-1 transition-colors', ok && 'text-emerald-600 dark:text-emerald-400')}>
+              <Check className={cn('size-3', !ok && 'opacity-40')} />
+              {c.label}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -109,6 +172,8 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
     if (ok) {
       setLoginForm({ email: signupForm.email.trim(), password: '' })
       setSignupForm(INITIAL_SIGNUP)
+      setShowPassword(false)
+      setErrors({})
       setMode('login')
     }
   }
@@ -124,7 +189,8 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
 
   const errorCount = Object.keys(errors).length
   const errorBanner = errorCount > 0 && (
-    <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+    <p className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+      <AlertCircle className="size-3.5 shrink-0" />
       {errorCount === 1
         ? "Bitta maydon to'ldirilmagan yoki xato."
         : `${errorCount} ta maydon to'ldirilmagan yoki xato.`}
@@ -132,16 +198,22 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
   )
 
   return (
-    <div className="w-full">
-      <div className="mb-1.5 flex items-center gap-1 rounded-2xl border border-border/70 bg-muted/60 p-1">
+    <div className="w-full animate-fade-up">
+      <div className="relative mb-7 flex rounded-2xl border border-border/70 bg-muted/60 p-1">
+        <span
+          className={cn(
+            'absolute inset-y-1 w-1/2 rounded-xl bg-background shadow-sm transition-transform duration-300 ease-out',
+            mode === 'login' ? 'translate-x-0' : 'translate-x-full',
+          )}
+          aria-hidden
+        />
         <button
           type="button"
           onClick={() => switchMode('login')}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${
-            mode === 'login'
-              ? 'bg-background text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
+          className={cn(
+            'relative z-10 flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+            mode === 'login' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
         >
           <LogIn className="size-4" />
           Kirish
@@ -149,18 +221,17 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
         <button
           type="button"
           onClick={() => switchMode('signup')}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition ${
-            mode === 'signup'
-              ? 'bg-background text-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
+          className={cn(
+            'relative z-10 flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+            mode === 'signup' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+          )}
         >
           <UserPlus className="size-4" />
           Ro'yxatdan o'tish
         </button>
       </div>
 
-      <div className="mt-7">
+      <div key={mode} className="animate-fade-up">
         <h2 className="text-2xl font-semibold tracking-tight">
           {mode === 'login' ? 'Xush kelibsiz' : 'Hisob yarating'}
         </h2>
@@ -174,7 +245,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
       {mode === 'login' ? (
         <form onSubmit={handleLoginSubmit} noValidate className="mt-6 grid gap-4">
           {errorBanner}
-          <Field icon={Mail} htmlFor="login-email" label="EMAIL" error={errors.email}>
+          <Field icon={Mail} htmlFor="login-email" label="Email" error={errors.email}>
             <Input
               id="login-email"
               type="email"
@@ -186,7 +257,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               className={cn(inputClass, errors.email && errorInputClass)}
             />
           </Field>
-          <Field icon={Lock} htmlFor="login-password" label="PAROL" error={errors.password}>
+          <Field icon={Lock} htmlFor="login-password" label="Parol" error={errors.password}>
             <Input
               id="login-password"
               type={showPassword ? 'text' : 'password'}
@@ -204,18 +275,32 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
             type="submit"
             size="lg"
             disabled={loading}
-            className="mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-violet-500 hover:shadow-indigo-500/35 [&_svg]:size-4"
+            className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] [&_svg]:size-4"
           >
-            {loading ? 'Kirilmoqda…' : 'Kirish'}
-            {!loading && <ArrowRight />}
+            {loading ? (
+              <>
+                <Loader2 className="animate-spin" />
+                Kirilmoqda…
+              </>
+            ) : (
+              <>
+                Kirish
+                <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
+              </>
+            )}
           </Button>
+
+          <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+            <ShieldCheck className="size-3.5 shrink-0 text-indigo-500" />
+            Ma'lumotlaringiz shifrlangan sessiya orqali xavfsiz saqlanadi.
+          </div>
 
           <p className="text-center text-xs text-muted-foreground">
             Hisobingiz yo'qmi?{' '}
             <button
               type="button"
               onClick={() => switchMode('signup')}
-              className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+              className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
             >
               Ro'yxatdan o'ting
             </button>
@@ -224,7 +309,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
       ) : (
         <form onSubmit={handleSignupSubmit} noValidate className="mt-6 grid gap-4 sm:grid-cols-2">
           {errorBanner && <div className="sm:col-span-2">{errorBanner}</div>}
-          <Field icon={User} htmlFor="reg-firstName" label="ISM" error={errors.firstName}>
+          <Field icon={User} htmlFor="reg-firstName" label="Ism" error={errors.firstName}>
             <Input
               id="reg-firstName"
               maxLength={20}
@@ -235,7 +320,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               className={cn(inputClass, errors.firstName && errorInputClass)}
             />
           </Field>
-          <Field icon={User} htmlFor="reg-lastName" label="FAMILIYA" error={errors.lastName}>
+          <Field icon={User} htmlFor="reg-lastName" label="Familiya" error={errors.lastName}>
             <Input
               id="reg-lastName"
               maxLength={20}
@@ -247,7 +332,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
             />
           </Field>
           <div className="sm:col-span-2">
-            <Field icon={Mail} htmlFor="reg-email" label="EMAIL" error={errors.email}>
+            <Field icon={Mail} htmlFor="reg-email" label="Email" error={errors.email}>
               <Input
                 id="reg-email"
                 type="email"
@@ -260,7 +345,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               />
             </Field>
           </div>
-          <Field icon={Phone} htmlFor="reg-phone" label="TELEFON" error={errors.phoneNumber}>
+          <Field icon={Phone} htmlFor="reg-phone" label="Telefon" error={errors.phoneNumber}>
             <Input
               id="reg-phone"
               value={signupForm.phoneNumber}
@@ -271,8 +356,8 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
             />
           </Field>
           <div className="grid gap-1.5">
-            <Label htmlFor="reg-gender" className="text-xs font-medium tracking-wide text-muted-foreground">
-              JINS
+            <Label htmlFor="reg-gender" className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              Jins
             </Label>
             <select
               id="reg-gender"
@@ -280,7 +365,7 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               onChange={setSignupField('gender')}
               aria-invalid={!!errors.gender}
               className={cn(
-                'h-11 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-sm shadow-none outline-none transition focus-visible:border-indigo-400 focus-visible:ring-4 focus-visible:ring-indigo-500/15',
+                'h-11 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-sm shadow-none outline-none transition-all duration-200 focus-visible:border-indigo-400 focus-visible:ring-4 focus-visible:ring-indigo-500/15',
                 errors.gender && 'border-destructive/70',
               )}
             >
@@ -290,10 +375,15 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               <option value="male">Erkak</option>
               <option value="female">Ayol</option>
             </select>
-            {errors.gender && <p className="text-[11px] font-medium text-destructive">{errors.gender}</p>}
+            {errors.gender && (
+              <p className="flex items-center gap-1 text-[11px] font-medium text-destructive">
+                <AlertCircle className="size-3" />
+                {errors.gender}
+              </p>
+            )}
           </div>
           <div className="sm:col-span-2">
-            <Field icon={Lock} htmlFor="reg-password" label="PAROL" error={errors.password}>
+            <Field icon={Lock} htmlFor="reg-password" label="Parol" error={errors.password}>
               <Input
                 id="reg-password"
                 type={showPassword ? 'text' : 'password'}
@@ -306,19 +396,28 @@ export default function AuthPanel({ onLogin, onSignup, loading }) {
               />
               <PasswordToggle shown={showPassword} onToggle={() => setShowPassword((s) => !s)} />
             </Field>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
-              Kamida 6 ta belgi: 1 katta harf, 1 kichik harf, 1 raqam va 1 maxsus belgi.
-            </p>
+            <div className="mt-2">
+              <PasswordStrength value={signupForm.password} />
+            </div>
           </div>
 
           <Button
             type="submit"
             size="lg"
             disabled={loading}
-            className="mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-violet-500 hover:shadow-indigo-500/35 sm:col-span-2 [&_svg]:size-4"
+            className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] sm:col-span-2 [&_svg]:size-4"
           >
-            {loading ? 'Yaratilmoqda…' : "Ro'yxatdan o'tish"}
-            {!loading && <ArrowRight />}
+            {loading ? (
+              <>
+                <Loader2 className="animate-spin" />
+                Yaratilmoqda…
+              </>
+            ) : (
+              <>
+                Ro'yxatdan o'tish
+                <ArrowRight className="transition-transform duration-300 group-hover:translate-x-1" />
+              </>
+            )}
           </Button>
         </form>
       )}
