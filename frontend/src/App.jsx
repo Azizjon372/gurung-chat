@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, MessageCircle, Moon, ShieldCheck, Sparkles, Sun, Users, Zap } from 'lucide-react'
+import { Check, MessageCircle, Moon, Sparkles, Sun, Users, Zap } from 'lucide-react'
 import { clearToken, fetchHealth, fetchProfile, getToken, login, setToken, signup } from '@/lib/api'
 import AuthPanel from '@/components/AuthPanel'
 import ChatApp from '@/components/ChatApp'
@@ -37,7 +37,6 @@ function useToasts() {
 const FEATURES = [
   { icon: Users, text: "Barcha foydalanuvchilar ro'yxati" },
   { icon: Zap, text: 'Tez va jonli xabarlar' },
-  { icon: ShieldCheck, text: "Har bir kirish databasega saqlanadi" },
 ]
 
 function LoginPage({ dark, onToggleTheme, onLogin, onSignup, loading, online }) {
