@@ -8,8 +8,10 @@ import {
   googleLogin,
   login,
   refreshAuthToken,
+  sendEmailCode,
   setToken,
   signup,
+  verifyEmailCode,
 } from '@/lib/api'
 import AuthPanel from '@/components/AuthPanel'
 import ChatApp from '@/components/ChatApp'
@@ -67,6 +69,8 @@ function LoginPage({
   onToggleTheme,
   onLogin,
   onSignup,
+  onSendEmailCode,
+  onVerifyEmailCode,
   onGoogleLogin,
   onGoogleError,
   loading,
@@ -186,6 +190,8 @@ function LoginPage({
               <AuthPanel
                 onLogin={onLogin}
                 onSignup={onSignup}
+                onSendEmailCode={onSendEmailCode}
+                onVerifyEmailCode={onVerifyEmailCode}
                 onGoogleLogin={onGoogleLogin}
                 onGoogleError={onGoogleError}
                 loading={loading}
@@ -332,6 +338,36 @@ export default function App() {
     }
   }
 
+  const handleSendEmailCode = async (email) => {
+    setAuthBusy(true)
+    try {
+      await sendEmailCode(email)
+      toast('Kod emailingizga yuborildi')
+      return true
+    } catch (e) {
+      toast(e.message, 'error')
+      return false
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  const handleVerifyEmailCode = async (email, code) => {
+    setAuthBusy(true)
+    try {
+      const data = await verifyEmailCode(email, code)
+      setToken(data.token)
+      setAuthToken(data.token)
+      toast('Tizimga muvaffaqiyatli kirdingiz')
+      return true
+    } catch (e) {
+      toast(e.message, 'error')
+      return false
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
   const handleGoogleLogin = async (accessToken) => {
     setAuthBusy(true)
     try {
@@ -361,6 +397,8 @@ export default function App() {
           onToggleTheme={toggleTheme}
           onLogin={handleLogin}
           onSignup={handleSignup}
+          onSendEmailCode={handleSendEmailCode}
+          onVerifyEmailCode={handleVerifyEmailCode}
           onGoogleLogin={handleGoogleLogin}
           onGoogleError={(message) => toast(message, 'error')}
           loading={authBusy}

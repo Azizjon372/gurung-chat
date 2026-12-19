@@ -73,6 +73,20 @@ export async function login(data) {
   })
 }
 
+export async function sendEmailCode(email) {
+  return request('/auth/email/send', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export async function verifyEmailCode(email, code) {
+  return requestJson('/auth/email/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+  })
+}
+
 export async function googleLogin(accessToken) {
   return requestJson('/auth/google', {
     method: 'POST',

@@ -10,6 +10,8 @@ const { LoginLog } = require("./models/loginLogModel.js");
 const { TypingStatus } = require("./models/typingModel.js");
 const { Conversation } = require("./models/conversationModel.js");
 const { setupSmsCollection } = require("./models/smsCollection.js");
+const { EmailLoginCode } = require("./models/emailLoginCodeModel.js");
+const { sendLoginCodeEmail } = require("./utils/mail.js");
 const app = express();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
@@ -18,6 +20,10 @@ const crypto = require("node:crypto");
 const JWT_SECRET = process.env.JWT_SECRET || "gurung-social-application@2026";
 const TYPING_TTL_MS = 4000;
 const TOKEN_TTL = "30d";
+const EMAIL_CODE_TTL_MS = 10 * 60 * 1000;
+const EMAIL_CODE_RESEND_MS = 60 * 1000;
+const EMAIL_CODE_MAX_ATTEMPTS = 5;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PORT = process.env.PORT || 7777;
 const FRONTEND_DIST = path.join(__dirname, "..", "frontend", "dist");
 const ALLOWED_ORIGINS = (
@@ -120,6 +126,20 @@ async function createUserLogin(user, req) {
   });
 
   return token;
+}
+
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function findUserByEmail(email) {
+  return User.findOne({
+    email: { $regex: `^${escapeRegex(email)}$`, $options: "i" },
+  });
 }
 
 function getUserFromToken(req) {
@@ -254,6 +274,115 @@ app.post("/login", async (req, res) => {
       token,
     });
 
+  } catch (error) {
+    res.status(400).send(error.message);
+  }
+});
+
+app.post("/auth/email/send", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+
+    if (!email || !EMAIL_RE.test(email)) {
+      return res.status(400).send("Email formati noto'g'ri");
+    }
+
+    const user = await findUserByEmail(email);
+
+    if (!user) {
+      return res
+        .status(404)
+        .send("Bu email ro'yxatdan o'tmagan. Avval ro'yxatdan o'ting.");
+    }
+
+    const existing = await EmailLoginCode.findOne({ email });
+
+    if (
+      existing &&
+      Date.now() - new Date(existing.sentAt).getTime() < EMAIL_CODE_RESEND_MS
+    ) {
+      return res
+        .status(429)
+        .send("Kod yaqinda yuborildi. 1 daqiqadan so'ng qayta urinib ko'ring.");
+    }
+
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    const codeHash = await bcrypt.hash(code, 10);
+
+    await EmailLoginCode.findOneAndUpdate(
+      { email },
+      {
+        email,
+        codeHash,
+        attempts: 0,
+        sentAt: new Date(),
+        expiresAt: new Date(Date.now() + EMAIL_CODE_TTL_MS),
+      },
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+    );
+
+    try {
+      await sendLoginCodeEmail(email, code);
+    } catch (mailError) {
+      await EmailLoginCode.deleteOne({ email });
+      throw mailError;
+    }
+
+    res.send("Kod emailingizga yuborildi");
+  } catch (error) {
+    res.status(400).send(error.message);
+  }
+});
+
+app.post("/auth/email/verify", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const code = String(req.body?.code || "").trim();
+
+    if (!email || !EMAIL_RE.test(email)) {
+      return res.status(400).send("Email formati noto'g'ri");
+    }
+
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).send("Kod 6 xonali bo'lishi kerak");
+    }
+
+    const record = await EmailLoginCode.findOne({ email });
+
+    if (!record || new Date(record.expiresAt).getTime() < Date.now()) {
+      if (record) {
+        await EmailLoginCode.deleteOne({ _id: record._id });
+      }
+      return res.status(400).send("Kod muddati tugagan. Qaytadan kod so'rang.");
+    }
+
+    if (record.attempts >= EMAIL_CODE_MAX_ATTEMPTS) {
+      await EmailLoginCode.deleteOne({ _id: record._id });
+      return res.status(400).send("Juda ko'p noto'g'ri urinish. Yangi kod so'rang.");
+    }
+
+    const isCorrect = await bcrypt.compare(code, record.codeHash);
+
+    if (!isCorrect) {
+      record.attempts += 1;
+      await record.save();
+      return res.status(400).send("Kod noto'g'ri");
+    }
+
+    await EmailLoginCode.deleteOne({ _id: record._id });
+
+    const user = await findUserByEmail(email);
+
+    if (!user) {
+      return res.status(404).send("Bu email ro'yxatdan o'tmagan");
+    }
+
+    const token = await createUserLogin(user, req);
+
+    res.send({
+      message: "Login successful",
+      token,
+    });
   } catch (error) {
     res.status(400).send(error.message);
   }
