@@ -19,7 +19,10 @@ async function findOrCreateByPhone(phone, telegramUser) {
       throw new Error("Telegram akkaunti boshqa telefon raqami bilan ro'yxatdan o'tgan");
     }
 
-    const password = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
+    const password = await bcrypt.hash(
+      crypto.randomBytes(32).toString("hex") + "Aa1!",
+      10,
+    );
     const firstName = String(telegramUser.firstName || "").trim();
     const lastName = String(telegramUser.lastName || "").trim();
     user = new User({

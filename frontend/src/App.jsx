@@ -72,6 +72,8 @@ function LoginPage({
   onSignup,
   onGoogleLogin,
   onGoogleError,
+  onTelegramLogin,
+  telegramLink,
   loading,
   online,
   notice,
@@ -197,6 +199,8 @@ function LoginPage({
                 onSignup={onSignup}
                 onGoogleLogin={onGoogleLogin}
                 onGoogleError={onGoogleError}
+                onTelegramLogin={onTelegramLogin}
+                telegramLink={telegramLink}
                 loading={loading}
               />
             </section>
@@ -221,6 +225,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [authBusy, setAuthBusy] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
+  const [telegramLink, setTelegramLink] = useState('')
 
   const checkHealth = useCallback(async () => {
     try {
@@ -366,10 +371,16 @@ export default function App() {
   }
 
   const handleTelegramLogin = async () => {
+    const popup = window.open('', '_blank')
     setAuthBusy(true)
+    setTelegramLink('')
     try {
       const data = await startTelegramLogin()
-      if (data?.botUrl) window.open(data.botUrl, '_blank')
+      if (data?.botUrl) {
+        setTelegramLink(data.botUrl)
+        if (popup) popup.location.href = data.botUrl
+        else window.location.href = data.botUrl
+      }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error('Challenge yaratilmadi')
       const interval = setInterval(async () => {
@@ -377,12 +388,14 @@ export default function App() {
           const status = await getTelegramLoginStatus(challengeId)
           if (status?.status === 'approved' && status?.token) {
             clearInterval(interval)
+            setTelegramLink('')
             setToken(status.token)
             setAuthToken(status.token)
             toast('Telegram orqali muvaffaqiyatli kirdingiz')
             setAuthBusy(false)
           } else if (status?.status === 'expired') {
             clearInterval(interval)
+            setTelegramLink('')
             toast('Telegram kirish muddati tugadi', 'error')
             setAuthBusy(false)
           }
@@ -415,6 +428,7 @@ export default function App() {
           onGoogleLogin={handleGoogleLogin}
           onGoogleError={(message) => toast(message, 'error')}
           onTelegramLogin={handleTelegramLogin}
+          telegramLink={telegramLink}
           loading={authBusy}
           online={online}
           notice={authNotice}
