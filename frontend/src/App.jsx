@@ -371,14 +371,14 @@ export default function App() {
   }
 
   const handleTelegramLogin = async () => {
-    const popup = window.open('', '_blank')
     setAuthBusy(true)
     setTelegramLink('')
     try {
       const data = await startTelegramLogin()
       if (data?.botUrl) {
         setTelegramLink(data.botUrl)
-        if (popup) popup.location.href = data.botUrl
+        // Open Telegram bot in a new tab.
+        window.open(data.botUrl, '_blank', 'noopener,noreferrer')
       }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error('Challenge yaratilmadi')
