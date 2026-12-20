@@ -371,14 +371,33 @@ export default function App() {
   }
 
   const handleTelegramLogin = async () => {
+    // Open a blank tab synchronously (during the click) so popup blockers allow it.
+    const popup = window.open('', '_blank', 'noopener,noreferrer')
     setAuthBusy(true)
     setTelegramLink('')
     try {
       const data = await startTelegramLogin()
       if (data?.botUrl) {
         setTelegramLink(data.botUrl)
-        // Open Telegram bot in a new tab.
-        window.open(data.botUrl, '_blank', 'noopener,noreferrer')
+        if (popup && !popup.closed) {
+          try {
+            popup.location.replace(data.botUrl)
+          } catch {
+            try {
+              popup.location.href = data.botUrl
+            } catch {
+              // ignore
+            }
+          }
+          try {
+            popup.focus()
+          } catch {
+            // ignore
+          }
+        } else {
+          // Popup was blocked; rely on the manual link shown below.
+          window.open(data.botUrl, '_blank', 'noopener,noreferrer')
+        }
       }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error('Challenge yaratilmadi')
