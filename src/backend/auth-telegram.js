@@ -28,7 +28,7 @@ async function findOrCreateByPhone(phone, telegramUser) {
       email,
       phoneNumber: normalizedPhone,
       password,
-      gender: "unspecified",
+      // gender not set for telegram users
     });
     await user.save();
   }

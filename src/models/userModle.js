@@ -50,6 +50,10 @@ const userSchema = new Schema({
     type: [{ type: Schema.Types.ObjectId, ref: "user" }],
     default: [],
   },
+  isBlocked: {
+    type: Boolean,
+    default: false,
+  },
 
   email: {
     type: String,
@@ -63,12 +67,18 @@ const userSchema = new Schema({
       }
     },
   },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true,
+    trim: true,
+  },
   password: {
     type: String,
     required: true,
     minLength: 6,
     validate(value) {
-      if (!validator.isStrongPassword(value)) {
+      if (value && !validator.isStrongPassword(value)) {
         throw new Error(
           "parol yetarlicha kuchli bo'lishi kerak, kamida 1 ta katta harf, 1 ta kichik harf, 1 ta raqam va 1 ta maxsus belgi bo'lishi kerak",
         );
@@ -94,39 +104,20 @@ const userSchema = new Schema({
   },
   phoneNumber: {
     type: String,
-    required: true,
     unique: true,
+    sparse: true,
   },
   skills: {
     type: [String],
     default: [],
   },
 
-  // Telegram ma'lumotlari
-  telegram: {
-    type: {
-      id: String,
-      username: String,
-    },
-    default: {},
-  },
-  // Google ma'lumotlari
-  google: {
-    type: {
-      id: String,
-      email: String,
-      name: String,
-    },
-    default: {},
-  },
-
   gender: {
     type: String,
-    required: true,
     validate(value) {
-      if (!["male", "female", "unspecified"].includes(value)) {
+      if (value && !["male", "female"].includes(value)) {
         throw new Error(
-          "jins qiymati yaroqsiz",
+          "jinsni tanlash majburiy, siz yoki erkak yoki ayol bolishingiz kerak",
         );
       }
     },

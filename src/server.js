@@ -1,5 +1,7 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("node:path");
+const fs = require("node:fs");
 const { connectToDatabase } = require("./database/database.js");
 const { User } = require("./models/userModle.js");
 const { FollowRequest } = require("./models/followRequestModel.js");
@@ -7,30 +9,135 @@ const { Message } = require("./models/messageModel.js");
 const { LoginLog } = require("./models/loginLogModel.js");
 const { TypingStatus } = require("./models/typingModel.js");
 const { Conversation } = require("./models/conversationModel.js");
-const { TelegramLoginChallenge } = require("./models/telegramLoginChallengeModel.js");
 const { setupSmsCollection } = require("./models/smsCollection.js");
+const { TelegramLoginChallenge } = require("./models/telegramLoginChallengeModel.js");
+const { createLoginRequest, getLoginStatus, runPolling } = require("./backend/handle-telegram.js");
+const { TELEGRAM_TOKEN } = require("./backend/telegram.js");
 const app = express();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const path = require("path");
+const crypto = require("node:crypto");
+const mongoose = require("mongoose");
 
-const { JWT_SECRET } = require("./backend/jwt-config");
-
-// Telegram login va admin panel
-const { listUsers, loginHistory, getStats } = require("./backend/admin");
-const {
-  createLoginRequest,
-  getLoginStatus,
-  runPolling,
-} = require("./backend/handle-telegram");
-const { TELEGRAM_TOKEN } = require("./backend/telegram");
-
-// optional Google OAuth placeholder
-const { initGoogleOAuth } = require("./backend/auth-google");
-let passport = null;
-try { passport = require("passport"); } catch (_) {}
-if (passport) { initGoogleOAuth(app, passport, () => {}); }
+const JWT_SECRET = process.env.JWT_SECRET || "gurung-social-application@2026";
 const TYPING_TTL_MS = 4000;
+const TOKEN_TTL = "30d";
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "azizravshanov255@gmail.com")
+  .trim()
+  .toLowerCase();
+const BLOCKED_MESSAGE =
+  "Hisobingizda shubhali harakatlar aniqlandi. Hisobingiz bloklangan.";
+const PORT = process.env.PORT || 7777;
+const FRONTEND_DIST = path.join(__dirname, "..", "frontend", "dist");
+const ALLOWED_ORIGINS = (
+  process.env.CORS_ORIGIN || "http://172.16.20.107:3001,http://localhost:3001"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const GOOGLE_CLIENT_ID =
+  process.env.GOOGLE_CLIENT_ID ||
+  "340692785375-vtoim4rq4c13afjrm6kdm5voqupg0rj0.apps.googleusercontent.com";
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL;
+
+function getPublicOrigin(req) {
+  const configured = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL;
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  return `${req.protocol}://${req.get("host")}`;
+}
+
+function getGoogleRedirectUri(req) {
+  return GOOGLE_CALLBACK_URL || `${getPublicOrigin(req)}/auth/google/callback`;
+}
+
+function cleanNamePart(value, fallback) {
+  const letters = String(value || "")
+    .normalize("NFKD")
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase()
+    .slice(0, 20);
+  return letters.length >= 3 ? letters : fallback;
+}
+
+async function findOrCreateGoogleUser(googleProfile) {
+  const email = String(googleProfile.email).trim().toLowerCase();
+  const googleId = String(googleProfile.sub);
+
+  let user = await User.findOne({
+    $or: [{ googleId }, { email }],
+  });
+
+  if (user) {
+    let changed = false;
+
+    if (!user.googleId) {
+      user.googleId = googleId;
+      changed = true;
+    }
+
+    if (
+      googleProfile.picture &&
+      (!user.avatar || user.avatar.includes("blank-profile-picture"))
+    ) {
+      user.avatar = String(googleProfile.picture);
+      changed = true;
+    }
+
+    if (changed) {
+      await user.save();
+    }
+
+    return user;
+  }
+
+  const emailPrefix = email
+    .split("@")[0]
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase()
+    .slice(0, 20);
+
+  return User.create({
+    googleId,
+    firstName: cleanNamePart(
+      googleProfile.given_name || googleProfile.name,
+      emailPrefix.length >= 3 ? emailPrefix : "user"
+    ),
+    lastName: cleanNamePart(googleProfile.family_name, "member"),
+    email,
+    password: await bcrypt.hash(
+      crypto.randomBytes(24).toString("hex") + "Aa1!",
+      10
+    ),
+    avatar: googleProfile.picture || undefined,
+  });
+}
+
+async function createUserLogin(user, req) {
+  const token = jwt.sign({ userId: user._id }, JWT_SECRET, {
+    expiresIn: TOKEN_TTL,
+  });
+
+  await LoginLog.create({
+    user: user._id,
+    email: user.email,
+    ip: req.ip,
+    userAgent: req.headers["user-agent"],
+  });
+
+  return token;
+}
+
+function normalizeEmail(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 function getUserFromToken(req) {
   const authHeader = req.headers.authorization;
@@ -46,17 +153,45 @@ function getUserFromToken(req) {
   return jwt.verify(token, JWT_SECRET);
 }
 
+function isAdminEmail(email) {
+  return normalizeEmail(email) === ADMIN_EMAIL;
+}
+
+async function getAdminFromRequest(req) {
+  let userId;
+  try {
+    ({ userId } = getUserFromToken(req));
+  } catch {
+    const error = new Error("Ruxsat yo'q");
+    error.status = 401;
+    throw error;
+  }
+
+  const user = await User.findById(userId).select("email isBlocked").lean();
+
+  if (!user || !isAdminEmail(user.email) || user.isBlocked) {
+    const error = new Error("Ruxsat yo'q");
+    error.status = 403;
+    throw error;
+  }
+
+  return user;
+}
+
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 
+app.set("trust proxy", 1);
+
 app.use(
   cors({
-    origin: [
-      "http://172.16.20.107:3001",
-      "http://localhost:3001",
-      "http://localhost:5173",
-      "http://127.0.0.1:5173",
-    ],
+    origin: (origin, callback) => {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
   })
 );
 
@@ -65,16 +200,31 @@ app.use((req, res, next) => {
   next();
 });
 
-// public folderda login.html serve qilish (index.html o'rniga)
-app.use(express.static(path.join(__dirname, "public")));
+app.use(async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    next();
+    return;
+  }
+
+  try {
+    const { userId } = jwt.verify(authHeader.split(" ")[1], JWT_SECRET);
+    const user = await User.findById(userId).select("isBlocked").lean();
+
+    if (user && user.isBlocked) {
+      res.status(403).send(BLOCKED_MESSAGE);
+      return;
+    }
+  } catch {
+    // Noto'g'ri yoki eskirgan token — keyingi handler xatoni qaytaradi
+  }
+
+  next();
+});
 
 app.get("/health", (req, res, next) => {
   res.send("Server is healthy");
-});
-
-// Telegram login start
-app.get("/auth/telegram", (req, res) => {
-  res.redirect(process.env.FRONTEND_URL || "http://localhost:3001");
 });
 
 app.post("/auth/telegram/start", async (req, res) => {
@@ -92,10 +242,6 @@ app.post("/auth/telegram/status", async (req, res) => {
     res.status(500).send(error.message);
   }
 });
-
-app.get("/api/admin/users", listUsers);
-app.get("/api/admin/login-history", loginHistory);
-app.get("/api/admin/stats", getStats);
 
 app.post("/signup", async (req, res) => {
   try {
@@ -171,10 +317,15 @@ app.post("/login", async (req, res) => {
       throw new Error("Incorrect password");
     }
 
+    if (user.isBlocked) {
+      res.status(403).send(BLOCKED_MESSAGE);
+      return;
+    }
+
     const token = await jwt.sign(
       { userId: user._id },
       JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: TOKEN_TTL }
     );
 
     await LoginLog.create({
@@ -191,6 +342,219 @@ app.post("/login", async (req, res) => {
 
   } catch (error) {
     res.status(400).send(error.message);
+  }
+});
+
+app.post("/auth/google", async (req, res) => {
+  try {
+    const accessToken = String(req.body?.access_token || "").trim();
+
+    if (!accessToken) {
+      throw new Error("access_token kiritilishi kerak");
+    }
+
+    const tokenInfoResponse = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(
+        accessToken
+      )}`
+    );
+    const tokenInfo = await tokenInfoResponse.json().catch(() => ({}));
+
+    if (
+      !tokenInfoResponse.ok ||
+      String(tokenInfo.aud || "") !== GOOGLE_CLIENT_ID ||
+      !tokenInfo.sub
+    ) {
+      return res.status(401).send("Google tokeni noto'g'ri");
+    }
+
+    const userInfoResponse = await fetch(
+      "https://www.googleapis.com/oauth2/v3/userinfo",
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    const googleProfile = await userInfoResponse.json().catch(() => ({}));
+
+    if (
+      !userInfoResponse.ok ||
+      String(googleProfile.sub || "") !== String(tokenInfo.sub) ||
+      !googleProfile.email ||
+      googleProfile.email_verified === false
+    ) {
+      return res
+        .status(401)
+        .send("Google akkaunt ma'lumotlarini olishning iloji bo'lmadi");
+    }
+
+    const user = await findOrCreateGoogleUser(googleProfile);
+
+    if (user.isBlocked) {
+      return res.status(403).send(BLOCKED_MESSAGE);
+    }
+
+    const token = await createUserLogin(user, req);
+
+    res.send({
+      message: "Login successful",
+      token,
+    });
+  } catch (error) {
+    res.status(400).send(error.message);
+  }
+});
+
+app.post("/auth/refresh", async (req, res) => {
+  try {
+    const { userId } = getUserFromToken(req);
+    const user = await User.findById(userId).select("isBlocked").lean();
+
+    if (!user) {
+      return res.status(401).send("Token is not valid");
+    }
+
+    if (user.isBlocked) {
+      return res.status(403).send(BLOCKED_MESSAGE);
+    }
+
+    const token = jwt.sign({ userId }, JWT_SECRET, {
+      expiresIn: TOKEN_TTL,
+    });
+    res.send({ token });
+  } catch (error) {
+    res.status(401).send(error.message);
+  }
+});
+
+app.get("/auth/google", (req, res) => {
+  const origin = getPublicOrigin(req);
+
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+    res.redirect(
+      `${origin}/#google_error=${encodeURIComponent(
+        "Google login sozlanmagan. GOOGLE_CLIENT_ID va GOOGLE_CLIENT_SECRET ni qo'shing."
+      )}`
+    );
+    return;
+  }
+
+  const state = jwt.sign(
+    {
+      purpose: "google_oauth",
+      nonce: crypto.randomBytes(16).toString("hex"),
+    },
+    JWT_SECRET,
+    { expiresIn: "10m" }
+  );
+
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: getGoogleRedirectUri(req),
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    prompt: "select_account",
+    access_type: "online",
+  });
+
+  res.redirect(
+    `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
+  );
+});
+
+app.get("/auth/google/callback", async (req, res) => {
+  const origin = getPublicOrigin(req);
+  const fail = (message) =>
+    res.redirect(`${origin}/#google_error=${encodeURIComponent(message)}`);
+
+  try {
+    const { code, state, error } = req.query || {};
+
+    if (error) {
+      fail(
+        error === "access_denied"
+          ? "Google orqali kirish bekor qilindi"
+          : "Google orqali kirish amalga oshmadi"
+      );
+      return;
+    }
+
+    if (!code || !state) {
+      fail("Google javobi to'liq emas");
+      return;
+    }
+
+    try {
+      const decodedState = jwt.verify(String(state), JWT_SECRET);
+      if (decodedState?.purpose !== "google_oauth") {
+        throw new Error("Invalid state");
+      }
+    } catch {
+      fail("Kirish so'rovi eskirgan. Qaytadan urinib ko'ring.");
+      return;
+    }
+
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      fail("Google login sozlanmagan");
+      return;
+    }
+
+    const redirectUri = getGoogleRedirectUri(req);
+
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code: String(code),
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+      }),
+    });
+    const tokenData = await tokenResponse.json().catch(() => ({}));
+
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      console.error(
+        "Google token exchange failed:",
+        tokenData?.error,
+        tokenData?.error_description
+      );
+      fail("Google bilan ulanishda xato yuz berdi");
+      return;
+    }
+
+    const userInfoResponse = await fetch(
+      "https://www.googleapis.com/oauth2/v3/userinfo",
+      {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      }
+    );
+    const googleProfile = await userInfoResponse.json().catch(() => ({}));
+
+    if (
+      !userInfoResponse.ok ||
+      !googleProfile.sub ||
+      !googleProfile.email ||
+      googleProfile.email_verified === false
+    ) {
+      fail("Google akkaunt ma'lumotlarini olishning iloji bo'lmadi");
+      return;
+    }
+
+    const user = await findOrCreateGoogleUser(googleProfile);
+
+    if (user.isBlocked) {
+      fail(BLOCKED_MESSAGE);
+      return;
+    }
+
+    const token = await createUserLogin(user, req);
+
+    res.redirect(`${origin}/#google_token=${encodeURIComponent(token)}`);
+  } catch (err) {
+    console.error("Google login error:", err?.message);
+    fail("Google orqali kirishda xatolik yuz berdi");
   }
 });
 
@@ -212,14 +576,14 @@ app.get("/profile", async (req, res) => {
     const { userId } = decodedToken;
 
     const user = await User.findById({ _id: userId })
-      .select("-password -email")
+      .select("-password")
       .lean();
 
     if (!user) {
       throw new Error("Token is not valid");
     }
 
-    res.send(user);
+    res.send({ ...user, isAdmin: isAdminEmail(user.email) });
 
   } catch (error) {
     res.status(401).send(error.message);
@@ -498,6 +862,33 @@ app.get("/follow-requests/incoming", async (req, res) => {
   }
 });
 
+app.get("/follow-requests/received", async (req, res) => {
+  try {
+    const { userId } = getUserFromToken(req);
+    const { status } = req.query || {};
+
+    const filter = { to: userId };
+    if (status) {
+      if (!["pending", "accepted", "rejected"].includes(status)) {
+        throw new Error("status 'pending', 'accepted' yoki 'rejected' bo'lishi kerak");
+      }
+      filter.status = status;
+    }
+
+    const followRequests = await FollowRequest.find(filter)
+      .populate("from", PUBLIC_USER_FIELDS)
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.send({
+      followRequests,
+      users: followRequests.map((r) => r.from).filter(Boolean),
+    });
+  } catch (error) {
+    res.status(400).send(error.message);
+  }
+});
+
 app.get("/follow-requests/accepted", async (req, res) => {
   try {
     const { userId } = getUserFromToken(req);
@@ -612,7 +1003,7 @@ app.get("/users", async (req, res) => {
     getUserFromToken(req);
 
     const users = await User.find()
-      .select("_id firstName lastName username avatar role about gender skills followers following blockedUsers")
+      .select("_id firstName lastName username avatar role about gender phoneNumber skills followers following blockedUsers")
       .sort({ firstName: 1 })
       .lean();
 
@@ -1112,6 +1503,139 @@ app.delete("/conversations/:id/members/:userId", async (req, res) => {
   }
 });
 
+function sendAdminError(res, error) {
+  res.status(error.status || 400).send(error.message);
+}
+
+app.get("/admin/stats", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const weekAgoOid = mongoose.Types.ObjectId.createFromTime(
+      Math.floor((Date.now() - 7 * 24 * 60 * 60 * 1000) / 1000)
+    );
+
+    const [
+      totalUsers,
+      blockedUsers,
+      totalMessages,
+      totalConversations,
+      totalFollowRequests,
+      pendingFollowRequests,
+      totalLogins,
+      logins24h,
+      newUsers7d,
+    ] = await Promise.all([
+      User.countDocuments({}),
+      User.countDocuments({ isBlocked: true }),
+      Message.countDocuments({}),
+      Conversation.countDocuments({}),
+      FollowRequest.countDocuments({}),
+      FollowRequest.countDocuments({ status: "pending" }),
+      LoginLog.countDocuments({}),
+      LoginLog.countDocuments({ loginAt: { $gte: dayAgo } }),
+      User.countDocuments({ _id: { $gte: weekAgoOid } }),
+    ]);
+
+    res.send({
+      totalUsers,
+      blockedUsers,
+      totalMessages,
+      totalConversations,
+      totalFollowRequests,
+      pendingFollowRequests,
+      totalLogins,
+      logins24h,
+      newUsers7d,
+    });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
+app.get("/admin/users", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const search = String(req.query.search || "").trim().slice(0, 60);
+    const filter = {};
+
+    if (search) {
+      filter.$or = [
+        { firstName: { $regex: escapeRegex(search), $options: "i" } },
+        { lastName: { $regex: escapeRegex(search), $options: "i" } },
+        { username: { $regex: escapeRegex(search), $options: "i" } },
+        { email: { $regex: escapeRegex(search), $options: "i" } },
+      ];
+    }
+
+    const users = await User.find(filter)
+      .select("firstName lastName username email avatar isBlocked role googleId")
+      .sort({ _id: -1 })
+      .limit(300)
+      .lean();
+
+    res.send({
+      users: users.map((user) => ({
+        _id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        username: user.username || "",
+        email: user.email,
+        avatar: user.avatar,
+        isBlocked: Boolean(user.isBlocked),
+        isAdmin: isAdminEmail(user.email),
+        hasGoogle: Boolean(user.googleId),
+        role: user.role || "",
+        createdAt: user._id.getTimestamp(),
+      })),
+    });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
+app.post("/admin/users/:id/block", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const target = await User.findById(req.params.id).select("email").lean();
+
+    if (!target) {
+      return res.status(404).send("Foydalanuvchi topilmadi");
+    }
+
+    if (isAdminEmail(target.email)) {
+      return res.status(400).send("Adminni bloklab bo'lmaydi");
+    }
+
+    await User.updateOne({ _id: req.params.id }, { $set: { isBlocked: true } });
+    res.send({ ok: true });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
+app.delete("/admin/users/:id/block", async (req, res) => {
+  try {
+    await getAdminFromRequest(req);
+
+    const result = await User.updateOne(
+      { _id: req.params.id },
+      { $set: { isBlocked: false } }
+    );
+
+    if (!result.matchedCount) {
+      return res.status(404).send("Foydalanuvchi topilmadi");
+    }
+
+    res.send({ ok: true });
+  } catch (error) {
+    sendAdminError(res, error);
+  }
+});
+
 app.get("/login-history", async (req, res) => {
   try {
     const { userId } = getUserFromToken(req);
@@ -1126,6 +1650,17 @@ app.get("/login-history", async (req, res) => {
     res.status(401).send(error.message);
   }
 });
+
+if (fs.existsSync(FRONTEND_DIST)) {
+  app.use(express.static(FRONTEND_DIST));
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/health")) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(FRONTEND_DIST, "index.html"));
+  });
+}
 
 async function setup() {
   try {
@@ -1143,8 +1678,8 @@ async function setup() {
       User.syncIndexes(),
     ]);
 
-    app.listen(7777, () => {
-      console.log("Server is running on port 7777");
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
       if (TELEGRAM_TOKEN) {
         runPolling().catch((err) => console.error("[Telegram] Could not start polling:", err.message));
       } else {

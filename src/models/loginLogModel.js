@@ -17,11 +17,6 @@ const loginLogSchema = new Schema({
   userAgent: {
     type: String,
   },
-  source: {
-    type: String,
-    enum: ["email", "google", "telegram", "admin"],
-    default: "email",
-  },
   loginAt: {
     type: Date,
     default: Date.now,
