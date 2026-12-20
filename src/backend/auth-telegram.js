@@ -49,7 +49,7 @@ async function findOrCreateByPhone(phone, telegramUser) {
 }
 
 function makeToken(user) {
-  return jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: "1h" });
+  return jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: "30d" });
 }
 
 module.exports = { findOrCreateByPhone, makeToken };

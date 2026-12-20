@@ -379,7 +379,6 @@ export default function App() {
       if (data?.botUrl) {
         setTelegramLink(data.botUrl)
         if (popup) popup.location.href = data.botUrl
-        else window.location.href = data.botUrl
       }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error('Challenge yaratilmadi')
