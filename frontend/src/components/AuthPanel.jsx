@@ -419,16 +419,6 @@ export default function AuthPanel({
 
           <GoogleButton onClick={handleGoogleClick} disabled={loading} />
           <TelegramButton onClick={() => onTelegramLogin?.()} disabled={loading} />
-          {telegramLink && (
-            <a
-              href={telegramLink}
-              target="_blank"
-              rel="noreferrer"
-              className="block text-center text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
-            >
-              Botni ochish (agar avtomatik ochilmasa)
-            </a>
-          )}
 
           <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="size-3.5 shrink-0 text-indigo-500" />
@@ -569,16 +559,6 @@ export default function AuthPanel({
           <div className="sm:col-span-2">
             <GoogleButton onClick={handleGoogleClick} disabled={loading} />
           <TelegramButton onClick={() => onTelegramLogin?.()} disabled={loading} />
-          {telegramLink && (
-            <a
-              href={telegramLink}
-              target="_blank"
-              rel="noreferrer"
-              className="block text-center text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
-            >
-              Botni ochish (agar avtomatik ochilmasa)
-            </a>
-          )}
           </div>
         </form>
       )}

@@ -417,7 +417,6 @@ export default function App() {
         } else {
           window.open(data.botUrl, "_blank", "noopener,noreferrer")
         }
-        toast("Telegram bot ochildi. Botda Start bosing va telefon raqamingizni tasdiqlang.")
       }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error("Challenge yaratilmadi")

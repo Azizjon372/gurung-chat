@@ -63,10 +63,7 @@ async function sendStartMessage(chatId, text, replyMarkup) {
 async function onStart(message) {
   const [, challengeId] = (message.text || "").match(/^\/start(?:@\w+)?(?:\s+([a-f0-9]{64}))?/i) || [];
   if (!challengeId) {
-    await sendStartMessage(
-      message.chat.id,
-      "Saytga kirish uchun saytning login sahifasidan Telegram tugmasini bosing va botga qayting.",
-    );
+    // No challenge: do nothing extra; the site opens the bot with a challenge.
     return;
   }
 
@@ -94,7 +91,7 @@ async function onStart(message) {
 
   await sendStartMessage(
     message.chat.id,
-    "Telefon raqamingiz login uchun ishlatiladi va sayt administratoriga ko'rinadi. Rozilik bildirsangiz, quyidagi tugma orqali o'zingizning kontaktingizni yuboring.",
+    "Telefon raqamingizni tasdiqlang.",
     {
       keyboard: [[{ text: "Telefon raqamimni tasdiqlash", request_contact: true }]],
       resize_keyboard: true,
