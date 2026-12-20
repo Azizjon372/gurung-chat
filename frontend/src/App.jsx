@@ -371,72 +371,47 @@ export default function App() {
   }
 
   const handleTelegramLogin = async () => {
-    // Open a blank tab synchronously (during the click) so popup blockers allow it.
-    const popup = window.open('', '_blank', 'noopener,noreferrer')
-    if (popup) {
-      try {
-        popup.document.open()
-        popup.document.write(
-          '<!doctype html><html><head><meta charset="utf-8"><title>Telegram</title></head>' +
-            '<body style="font-family:sans-serif;text-align:center;padding:2rem">' +
-            '<p>Telegram ochilmoqda…</p></body></html>',
-        )
-        popup.document.close()
-      } catch {
-        // ignore
-      }
-    }
     setAuthBusy(true)
-    setTelegramLink('')
+    setTelegramLink("")
     try {
       const data = await startTelegramLogin()
       if (data?.botUrl) {
         setTelegramLink(data.botUrl)
-        if (popup && !popup.closed) {
-          try {
-            popup.location.replace(data.botUrl)
-          } catch {
-            try {
-              popup.location.href = data.botUrl
-            } catch {
-              // ignore
-            }
-          }
-          try {
-            popup.focus()
-          } catch {
-            // ignore
-          }
-        } else {
-          // Popup was blocked; rely on the manual link shown below.
-          window.open(data.botUrl, '_blank', 'noopener,noreferrer')
+        try {
+          const a = document.createElement("a")
+          a.href = data.botUrl
+          a.target = "_blank"
+          a.rel = "noopener noreferrer"
+          document.body.appendChild(a)
+          a.click()
+          document.body.removeChild(a)
+        } catch {
+          try { window.open(data.botUrl, "_blank", "noopener,noreferrer") } catch {}
         }
-        toast('Telegram bot ochildi. Botda Start bosing va telefon raqamingizni tasdiqlang.')
+        toast("Telegram bot ochildi. Botda Start bosing va telefon raqamingizni tasdiqlang.")
       }
       const challengeId = data?.challengeId
-      if (!challengeId) throw new Error('Challenge yaratilmadi')
+      if (!challengeId) throw new Error("Challenge yaratilmadi")
       const interval = setInterval(async () => {
         try {
           const status = await getTelegramLoginStatus(challengeId)
-          if (status?.status === 'approved' && status?.token) {
+          if (status?.status === "approved" && status?.token) {
             clearInterval(interval)
-            setTelegramLink('')
+            setTelegramLink("")
             setToken(status.token)
             setAuthToken(status.token)
-            toast('Telegram orqali muvaffaqiyatli kirdingiz')
+            toast("Telegram orqali muvaffaqiyatli kirdingiz")
             setAuthBusy(false)
-          } else if (status?.status === 'expired') {
+          } else if (status?.status === "expired") {
             clearInterval(interval)
-            setTelegramLink('')
-            toast('Telegram kirish muddati tugadi', 'error')
+            setTelegramLink("")
+            toast("Telegram kirish muddati tugadi", "error")
             setAuthBusy(false)
           }
-        } catch {
-          // ignore
-        }
+        } catch {}
       }, 2000)
     } catch (e) {
-      toast(e.message, 'error')
+      toast(e.message, "error")
       setAuthBusy(false)
     }
   }
