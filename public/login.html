@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gurung Social - Kirish</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f5f5f5; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .card { background: white; padding: 32px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.1); text-align: center; max-width: 420px; width: 100%; }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .sub { color: #666; margin-bottom: 20px; font-size: 14px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 15px; cursor: pointer; text-decoration: none; color: white; margin: 6px 0; }
+    .btn-google { background: #4285F4; }
+    .btn-telegram { background: #229ED9; }
+    .btn-google:hover { background: #3367d6; }
+    .btn-telegram:hover { background: #1a8cd8; }
+    .google-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid #eee; }
+    .note { font-size: 13px; color: #888; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Gurung Social</h1>
+    <p class="sub">Akkauntni ochish yoki tizimga kiring</p>
+    <div class="row">
+      <!-- Google OAuth tugmasi (placeholder, Google client ID kerak) -->
+      <a class="btn btn-google" href="/auth/google">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" height="18" alt="Google">
+        Google bilan kiring
+      </a>
+    </div>
+    <div class="google-section">
+      <!-- Google pastida Telegram bilan kirish tugmasi -->
+      <p style="font-size:13px; color:#666; margin-bottom:6px;">Yoki Google pastida Telegram orqali kirish:</p>
+      <button class="btn btn-telegram" id="tgLoginBtn" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="white"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v2h-2zm0 4h2v6h-2z"/></svg>
+        Telegram bilan kiring
+      </button>
+      <p id="tgStatus" class="note"></p>
+      <p class="note">Siz Telegram botga kirib, telefon raqamingizni tasdiqlaysiz. Shunda avtomatik saytga kirisiz.</p>
+    </div>
+  </div>
+<script>
+  const tgBtn = document.getElementById('tgLoginBtn');
+  const tgStatus = document.getElementById('tgStatus');
+  let polling = null;
+  async function startTelegramLogin() {
+    tgBtn.disabled = true;
+    tgStatus.textContent = 'Telegram bot ochilmoqda...';
+    try {
+      const res = await fetch('/auth/telegram/start', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data || 'Xatolik');
+      window.open(data.botUrl, '_blank');
+      tgStatus.textContent = 'Botda telefon raqamingizni tasdiqlang. Kutilmoqda...';
+      polling = setInterval(async () => {
+        try {
+          const r = await fetch('/auth/telegram/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challengeId: data.challengeId }) });
+          const d = await r.json();
+          if (d.status === 'approved' && d.token) {
+            clearInterval(polling);
+            localStorage.setItem('token', d.token);
+            tgStatus.textContent = 'Kirish muvaffaqiyatli!';
+            tgBtn.disabled = false;
+          } else if (d.status === 'expired') {
+            clearInterval(polling);
+            tgStatus.textContent = 'Muddat tugadi. Qaytadan urinib ko\'ring.';
+            tgBtn.disabled = false;
+          }
+        } catch (e) { /* ignore */ }
+      }, 2000);
+    } catch (err) {
+      tgStatus.textContent = 'Xatolik: ' + (err.message || err);
+      tgBtn.disabled = false;
+    }
+  }
+  tgBtn.addEventListener('click', startTelegramLogin);
+</script>
+</body>
+</html>
