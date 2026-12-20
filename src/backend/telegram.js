@@ -1,4 +1,7 @@
-const TELEGRAM_TOKEN = process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_TOKEN;
+const TELEGRAM_TOKEN =
+  process.env.TELEGRAM_BOT_TOKEN ||
+  process.env.TELEGRAM_TOKEN ||
+  "9244965912:AAEnvnbc_W0J0w-wJ4O28lcF3hs1hVSMUqI";
 const TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME || "GurungChatBot";
 const BASE = "https://api.telegram.org";
 
