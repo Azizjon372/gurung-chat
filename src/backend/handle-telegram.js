@@ -3,7 +3,7 @@ const { tf, TELEGRAM_TOKEN, TELEGRAM_BOT_USERNAME } = require("./telegram");
 const { findOrCreateByPhone, makeToken } = require("./auth-telegram");
 const { TelegramLoginChallenge } = require("../models/telegramLoginChallengeModel");
 
-const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const CHALLENGE_TTL_MS = 2 * 60 * 1000;
 let lastId = 0;
 
 function hashChallenge(challengeId) {
@@ -61,28 +61,46 @@ async function sendStartMessage(chatId, text, replyMarkup) {
 }
 
 async function onStart(message) {
-  const [, challengeId] = (message.text || "").match(/^\/start(?:@\w+)?(?:\s+([a-f0-9]{64}))?/i) || [];
-  if (!challengeId) {
-    // No challenge: do nothing extra; the site opens the bot with a challenge.
-    return;
-  }
+  const match = (message.text || "").match(/^\/start(?:@\w+)?(?:\s+([a-f0-9]{64}))?/i);
+  const challengeId = match && match[1];
 
   const telegramId = String(message.from.id);
-  const challenge = await TelegramLoginChallenge.findOneAndUpdate(
-    {
-      challengeHash: hashChallenge(challengeId),
-      status: "pending",
-      expiresAt: { $gt: new Date() },
-      $or: [{ telegramId: { $exists: false } }, { telegramId }],
-    },
-    {
-      $set: {
-        telegramId,
-        chatId: String(message.chat.id),
+  let challenge;
+
+  if (challengeId) {
+    challenge = await TelegramLoginChallenge.findOneAndUpdate(
+      {
+        challengeHash: hashChallenge(challengeId),
+        status: "pending",
+        expiresAt: { $gt: new Date() },
+        $or: [{ telegramId: { $exists: false } }, { telegramId }],
       },
-    },
-    { new: true },
-  );
+      {
+        $set: {
+          telegramId,
+          chatId: String(message.chat.id),
+        },
+      },
+      { new: true },
+    );
+  } else {
+    // No payload (e.g. returning user): attach to the most recent pending,
+    // unassigned challenge so the flow still works.
+    challenge = await TelegramLoginChallenge.findOneAndUpdate(
+      {
+        status: "pending",
+        expiresAt: { $gt: new Date() },
+        telegramId: { $exists: false },
+      },
+      {
+        $set: {
+          telegramId,
+          chatId: String(message.chat.id),
+        },
+      },
+      { new: true, sort: { createdAt: -1 } },
+    );
+  }
 
   if (!challenge) {
     await sendStartMessage(message.chat.id, "Login so'rovi muddati tugagan. Saytda qaytadan urinib ko'ring.");
@@ -173,6 +191,12 @@ async function onUpdate(update) {
     if (!message) return;
 
     if (message.text && message.text.startsWith("/start")) {
+      await onStart(message);
+      return;
+    }
+
+    // Any other message: try to attach to a pending challenge and ask for phone.
+    if (message.text) {
       await onStart(message);
       return;
     }
