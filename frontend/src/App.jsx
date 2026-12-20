@@ -373,6 +373,19 @@ export default function App() {
   const handleTelegramLogin = async () => {
     // Open a blank tab synchronously (during the click) so popup blockers allow it.
     const popup = window.open('', '_blank', 'noopener,noreferrer')
+    if (popup) {
+      try {
+        popup.document.open()
+        popup.document.write(
+          '<!doctype html><html><head><meta charset="utf-8"><title>Telegram</title></head>' +
+            '<body style="font-family:sans-serif;text-align:center;padding:2rem">' +
+            '<p>Telegram ochilmoqda…</p></body></html>',
+        )
+        popup.document.close()
+      } catch {
+        // ignore
+      }
+    }
     setAuthBusy(true)
     setTelegramLink('')
     try {
@@ -398,6 +411,7 @@ export default function App() {
           // Popup was blocked; rely on the manual link shown below.
           window.open(data.botUrl, '_blank', 'noopener,noreferrer')
         }
+        toast('Telegram bot ochildi. Botda Start bosing va telefon raqamingizni tasdiqlang.')
       }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error('Challenge yaratilmadi')
