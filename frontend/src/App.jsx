@@ -371,22 +371,51 @@ export default function App() {
   }
 
   const handleTelegramLogin = async () => {
+    // Reserve a tab synchronously during the click so popup blockers allow it.
+    // NOTE: do not pass "noopener" here, otherwise window.open returns null and
+    // the reserved tab stays blank (about:blank).
+    const popup = window.open("", "_blank")
+    if (popup) {
+      try {
+        popup.document.open()
+        popup.document.write(
+          '<!doctype html><html><head><meta charset="utf-8"><title>Telegram</title></head>' +
+            '<body style="font-family:sans-serif;text-align:center;padding:2rem">' +
+            '<p>Telegram ochilmoqda…</p></body></html>',
+        )
+        popup.document.close()
+      } catch {
+        // ignore
+      }
+    }
     setAuthBusy(true)
     setTelegramLink("")
     try {
       const data = await startTelegramLogin()
       if (data?.botUrl) {
         setTelegramLink(data.botUrl)
-        try {
-          const a = document.createElement("a")
-          a.href = data.botUrl
-          a.target = "_blank"
-          a.rel = "noopener noreferrer"
-          document.body.appendChild(a)
-          a.click()
-          document.body.removeChild(a)
-        } catch {
-          try { window.open(data.botUrl, "_blank", "noopener,noreferrer") } catch {}
+        if (popup && !popup.closed) {
+          try {
+            popup.opener = null
+          } catch {
+            // ignore
+          }
+          try {
+            popup.location.replace(data.botUrl)
+          } catch {
+            try {
+              popup.location.href = data.botUrl
+            } catch {
+              // ignore
+            }
+          }
+          try {
+            popup.focus()
+          } catch {
+            // ignore
+          }
+        } else {
+          window.open(data.botUrl, "_blank", "noopener,noreferrer")
         }
         toast("Telegram bot ochildi. Botda Start bosing va telefon raqamingizni tasdiqlang.")
       }
@@ -408,7 +437,9 @@ export default function App() {
             toast("Telegram kirish muddati tugadi", "error")
             setAuthBusy(false)
           }
-        } catch {}
+        } catch {
+          // ignore
+        }
       }, 2000)
     } catch (e) {
       toast(e.message, "error")
