@@ -60,56 +60,53 @@ async function sendStartMessage(chatId, text, replyMarkup) {
   });
 }
 
+async function sendIntro(chatId) {
+  await sendStartMessage(
+    chatId,
+    "Assalomu Alekum Gurung chat botiga xush kelibsiz gurung chat web saytiga kirish uchun sayt ichidan Telegram orqali login qilishni bosing",
+  );
+}
+
 async function onStart(message) {
   const match = (message.text || "").match(/^\/start(?:@\w+)?(?:\s+([a-f0-9]{64}))?/i);
   const challengeId = match && match[1];
 
   const telegramId = String(message.from.id);
-  let challenge;
 
-  if (challengeId) {
-    challenge = await TelegramLoginChallenge.findOneAndUpdate(
-      {
-        challengeHash: hashChallenge(challengeId),
-        status: "pending",
-        expiresAt: { $gt: new Date() },
-        $or: [{ telegramId: { $exists: false } }, { telegramId }],
-      },
-      {
-        $set: {
-          telegramId,
-          chatId: String(message.chat.id),
-        },
-      },
-      { new: true },
-    );
-  } else {
-    // No payload (e.g. returning user): attach to the most recent pending,
-    // unassigned challenge so the flow still works.
-    challenge = await TelegramLoginChallenge.findOneAndUpdate(
-      {
-        status: "pending",
-        expiresAt: { $gt: new Date() },
-        telegramId: { $exists: false },
-      },
-      {
-        $set: {
-          telegramId,
-          chatId: String(message.chat.id),
-        },
-      },
-      { new: true, sort: { createdAt: -1 } },
-    );
+  // No login payload: just introduce the bot, do not ask for a phone number.
+  if (!challengeId) {
+    await sendIntro(message.chat.id);
+    return;
   }
 
+  const challenge = await TelegramLoginChallenge.findOneAndUpdate(
+    {
+      challengeHash: hashChallenge(challengeId),
+      status: "pending",
+      expiresAt: { $gt: new Date() },
+      $or: [{ telegramId: { $exists: false } }, { telegramId }],
+    },
+    {
+      $set: {
+        telegramId,
+        chatId: String(message.chat.id),
+      },
+    },
+    { new: true },
+  );
+
   if (!challenge) {
-    await sendStartMessage(message.chat.id, "Login so'rovi muddati tugagan. Saytda qaytadan urinib ko'ring.");
+    await sendStartMessage(
+      message.chat.id,
+      "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.",
+      { remove_keyboard: true },
+    );
     return;
   }
 
   await sendStartMessage(
     message.chat.id,
-    "Telefon raqamingizni tasdiqlang.",
+    "Telefon raqamingizni tasdiqlang. 2 daqiqa ichida yuboring.",
     {
       keyboard: [[{ text: "Telefon raqamimni tasdiqlash", request_contact: true }]],
       resize_keyboard: true,
@@ -133,7 +130,7 @@ async function onContact(message) {
   }).sort({ createdAt: -1 });
 
   if (!challenge) {
-    await sendStartMessage(message.chat.id, "Faol login so'rovi topilmadi. Sayt orqali qaytadan boshlang.", {
+    await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
       remove_keyboard: true,
     });
     return;
@@ -172,7 +169,7 @@ async function onContact(message) {
   );
 
   if (!approved) {
-    await sendStartMessage(message.chat.id, "Login so'rovi muddati tugadi. Saytda qaytadan boshlang.", {
+    await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
       remove_keyboard: true,
     });
     return;
@@ -195,9 +192,9 @@ async function onUpdate(update) {
       return;
     }
 
-    // Any other message: try to attach to a pending challenge and ask for phone.
+    // Any other text: do not start a login flow; just remind how to log in.
     if (message.text) {
-      await onStart(message);
+      await sendIntro(message.chat.id);
       return;
     }
 

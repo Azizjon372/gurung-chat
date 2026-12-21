@@ -1681,10 +1681,36 @@ async function setup() {
     app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
       if (TELEGRAM_TOKEN) {
-        runPolling().catch((err) => console.error("[Telegram] Could not start polling:", err.message));
+        (async () => {
+          while (true) {
+            try {
+              await runPolling();
+            } catch (err) {
+              console.error("[Telegram] polling crashed:", err.message);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+          }
+        })();
       } else {
         console.warn("[Telegram] Polling disabled: TELEGRAM_BOT_TOKEN is not configured");
       }
+
+      // Keep the service awake: ping itself every 10 minutes so Render free
+      // tier does not put the bot to sleep (24/7 operation).
+      const keepAliveUrl =
+        (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "")
+          .replace(/\/+$/, "") + "/health";
+      const pingTarget =
+        keepAliveUrl.startsWith("http")
+          ? keepAliveUrl
+          : `http://127.0.0.1:${PORT}/health`;
+      setInterval(async () => {
+        try {
+          await fetch(pingTarget);
+        } catch (err) {
+          console.error("[KeepAlive] ping failed:", err.message);
+        }
+      }, 10 * 60 * 1000);
     });
 
   } catch (error) {
