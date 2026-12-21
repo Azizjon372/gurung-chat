@@ -17,6 +17,9 @@ const loginLogSchema = new Schema({
   userAgent: {
     type: String,
   },
+  source: {
+    type: String,
+  },
   loginAt: {
     type: Date,
     default: Date.now,

@@ -73,6 +73,18 @@ const userSchema = new Schema({
     sparse: true,
     trim: true,
   },
+  telegram: {
+    id: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+    username: {
+      type: String,
+      trim: true,
+    },
+  },
   password: {
     type: String,
     required: true,
