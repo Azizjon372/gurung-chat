@@ -131,6 +131,7 @@ async function onStart(message) {
   );
 
   if (!challenge) {
+    console.log("[Telegram] onStart: challenge not found for", challengeId);
     await sendStartMessage(
       message.chat.id,
       "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.",
@@ -202,6 +203,7 @@ async function onCancel(message) {
 
 async function onContact(message) {
   const telegramId = String(message.from.id);
+  console.log("[Telegram] onContact from", telegramId, "chat", message.chat.id);
   if (!message.contact.user_id || String(message.contact.user_id) !== telegramId) {
     await sendStartMessage(message.chat.id, "Faqat o'zingizning Telegram kontaktingizni yuborishingiz mumkin.");
     return;
@@ -229,6 +231,7 @@ async function onContact(message) {
   }
 
   if (!challenge) {
+    console.log("[Telegram] onContact: no pending challenge found for", telegramId);
     await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
       remove_keyboard: true,
     });
