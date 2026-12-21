@@ -430,16 +430,8 @@ export default function App() {
             clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")
             setTelegramChallengeId("")
-            if (telegramRetryRef.current < 2) {
-              telegramRetryRef.current += 1
-              toast("Muddat tugadi, qaytadan urinilmoqda...")
-              setTimeout(() => {
-                handleTelegramLogin()
-              }, 400)
-            } else {
-              toast("Telegram kirish muddati tugadi", "error")
-              setAuthBusy(false)
-            }
+            toast("Telegram kirish muddati tugadi", "error")
+            setAuthBusy(false)
           } else if (status?.status === "cancelled") {
             clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")

@@ -22,7 +22,6 @@ const telegramLoginChallengeSchema = new Schema({
   expiresAt: {
     type: Date,
     required: true,
-    expires: 0,
   },
   createdAt: {
     type: Date,

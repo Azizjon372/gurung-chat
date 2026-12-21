@@ -120,6 +120,7 @@ async function onStart(message) {
     {
       challengeHash: hashChallenge(challengeId),
       status: "pending",
+      expiresAt: { $gt: new Date() },
     },
     {
       $set: {
@@ -132,15 +133,6 @@ async function onStart(message) {
 
   if (!challenge) {
     console.log("[Telegram] onStart: challenge not found for", challengeId);
-    await sendStartMessage(
-      message.chat.id,
-      "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.",
-      { remove_keyboard: true },
-    );
-    return;
-  }
-
-  if (challenge.expiresAt && challenge.expiresAt.getTime() < Date.now()) {
     await sendStartMessage(
       message.chat.id,
       "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.",
