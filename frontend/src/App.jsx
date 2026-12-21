@@ -375,19 +375,6 @@ export default function App() {
     // NOTE: do not pass "noopener" here, otherwise window.open returns null and
     // the reserved tab stays blank (about:blank).
     const popup = window.open("", "_blank")
-    if (popup) {
-      try {
-        popup.document.open()
-        popup.document.write(
-          '<!doctype html><html><head><meta charset="utf-8"><title>Telegram</title></head>' +
-            '<body style="font-family:sans-serif;text-align:center;padding:2rem">' +
-            '<p>Telegram ochilmoqda…</p></body></html>',
-        )
-        popup.document.close()
-      } catch {
-        // ignore
-      }
-    }
     setAuthBusy(true)
     setTelegramLink("")
     try {

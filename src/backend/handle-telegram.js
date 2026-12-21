@@ -63,7 +63,7 @@ async function sendStartMessage(chatId, text, replyMarkup) {
 async function sendIntro(chatId) {
   await sendStartMessage(
     chatId,
-    "Assalomu Alekum Gurung chat botiga xush kelibsiz gurung chat web saytiga kirish uchun sayt ichidan Telegram orqali login qilishni bosing",
+    "Assalomu Alekum Gurung chat botiga xush kelibsiz gurung chat web saytiga kirish uchun sayt ichidan Telegram orqali login qilishni bosing bizning sayt: https://gurung-chat.onrender.com/",
   );
 }
 
