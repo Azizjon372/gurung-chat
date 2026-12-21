@@ -11,8 +11,8 @@ const { TypingStatus } = require("./models/typingModel.js");
 const { Conversation } = require("./models/conversationModel.js");
 const { setupSmsCollection } = require("./models/smsCollection.js");
 const { TelegramLoginChallenge } = require("./models/telegramLoginChallengeModel.js");
-const { createLoginRequest, getLoginStatus, cancelLoginRequest, runPolling } = require("./backend/handle-telegram.js");
-const { TELEGRAM_TOKEN } = require("./backend/telegram.js");
+const { createLoginRequest, getLoginStatus, cancelLoginRequest, runPolling, onUpdate } = require("./backend/handle-telegram.js");
+const { tf, TELEGRAM_TOKEN } = require("./backend/telegram.js");
 const app = express();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
@@ -221,6 +221,15 @@ app.use(async (req, res, next) => {
   }
 
   next();
+});
+
+app.post("/telegram/webhook", async (req, res) => {
+  try {
+    await onUpdate(req.body);
+  } catch (err) {
+    console.error("[Telegram] webhook error:", err.message);
+  }
+  res.sendStatus(200);
 });
 
 app.get("/health", (req, res, next) => {
@@ -1697,13 +1706,33 @@ async function setup() {
       console.log(`Server is running on port ${PORT}`);
       if (TELEGRAM_TOKEN) {
         (async () => {
-          while (true) {
+          const publicUrl = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/+$/, "");
+          if (publicUrl.startsWith("http")) {
+            const webhookUrl = `${publicUrl}/telegram/webhook`;
             try {
-              await runPolling();
+              await tf("deleteWebhook", { drop_pending_updates: false });
+              await tf("setWebhook", { url: webhookUrl, allowed_updates: ["message"] });
+              console.log(`[Telegram] webhook set to ${webhookUrl}`);
             } catch (err) {
-              console.error("[Telegram] polling crashed:", err.message);
+              console.error("[Telegram] webhook setup failed, falling back to polling:", err.message);
+              while (true) {
+                try {
+                  await runPolling();
+                } catch (pollErr) {
+                  console.error("[Telegram] polling crashed:", pollErr.message);
+                }
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+              }
             }
-            await new Promise((resolve) => setTimeout(resolve, 5000));
+          } else {
+            while (true) {
+              try {
+                await runPolling();
+              } catch (err) {
+                console.error("[Telegram] polling crashed:", err.message);
+              }
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+            }
           }
         })();
       } else {
