@@ -231,6 +231,7 @@ export default function App() {
   const [telegramLink, setTelegramLink] = useState('')
   const [telegramChallengeId, setTelegramChallengeId] = useState('')
   const telegramPollRef = useRef(null)
+  const telegramRetryRef = useRef(0)
 
   const checkHealth = useCallback(async () => {
     try {
@@ -376,6 +377,7 @@ export default function App() {
   }
 
   const handleTelegramLogin = async () => {
+    if (!authBusy) telegramRetryRef.current = 0
     // Reserve a tab synchronously during the click so popup blockers allow it.
     // NOTE: do not pass "noopener" here, otherwise window.open returns null and
     // the reserved tab stays blank (about:blank).
@@ -428,8 +430,16 @@ export default function App() {
             clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")
             setTelegramChallengeId("")
-            toast("Telegram kirish muddati tugadi", "error")
-            setAuthBusy(false)
+            if (telegramRetryRef.current < 2) {
+              telegramRetryRef.current += 1
+              toast("Muddat tugadi, qaytadan urinilmoqda...")
+              setTimeout(() => {
+                handleTelegramLogin()
+              }, 400)
+            } else {
+              toast("Telegram kirish muddati tugadi", "error")
+              setAuthBusy(false)
+            }
           } else if (status?.status === "cancelled") {
             clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")

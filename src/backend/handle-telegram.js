@@ -4,7 +4,7 @@ const { findOrCreateByPhone, makeToken } = require("./auth-telegram");
 const { TelegramLoginChallenge } = require("../models/telegramLoginChallengeModel");
 const { User } = require("../models/userModle");
 
-const CHALLENGE_TTL_MS = 2 * 60 * 1000;
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const BLOCKED_MESSAGE =
   "Hisobingizda shubhali harakatlar aniqlandi. Hisobingiz bloklangan.";
 const CANCEL_TEXT = "❌ So'rovni bekor qilish";
