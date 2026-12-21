@@ -120,8 +120,6 @@ async function onStart(message) {
     {
       challengeHash: hashChallenge(challengeId),
       status: "pending",
-      expiresAt: { $gt: new Date() },
-      $or: [{ telegramId: { $exists: false } }, { telegramId }],
     },
     {
       $set: {
@@ -133,6 +131,15 @@ async function onStart(message) {
   );
 
   if (!challenge) {
+    await sendStartMessage(
+      message.chat.id,
+      "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.",
+      { remove_keyboard: true },
+    );
+    return;
+  }
+
+  if (challenge.expiresAt && challenge.expiresAt.getTime() < Date.now()) {
     await sendStartMessage(
       message.chat.id,
       "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.",
@@ -165,12 +172,16 @@ async function onStart(message) {
 
 async function onCancel(message) {
   const telegramId = String(message.from.id);
-  const challenge = await TelegramLoginChallenge.findOne({
-    telegramId,
+  let challenge = await TelegramLoginChallenge.findOne({
     chatId: String(message.chat.id),
     status: "pending",
-    expiresAt: { $gt: new Date() },
   }).sort({ createdAt: -1 });
+  if (!challenge) {
+    challenge = await TelegramLoginChallenge.findOne({
+      telegramId,
+      status: "pending",
+    }).sort({ createdAt: -1 });
+  }
 
   if (!challenge) {
     await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
@@ -197,16 +208,23 @@ async function onContact(message) {
   }
 
   let challenge = await TelegramLoginChallenge.findOne({
-    telegramId,
     chatId: String(message.chat.id),
     status: "pending",
   }).sort({ createdAt: -1 });
 
   if (!challenge) {
-    // Fallback: match by telegramId only (chatId may differ).
     challenge = await TelegramLoginChallenge.findOne({
       telegramId,
       status: "pending",
+    }).sort({ createdAt: -1 });
+  }
+
+  if (!challenge) {
+    // Last resort: most recent pending challenge overall (created within last 10 min).
+    const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000);
+    challenge = await TelegramLoginChallenge.findOne({
+      status: "pending",
+      createdAt: { $gt: tenMinAgo },
     }).sort({ createdAt: -1 });
   }
 
@@ -216,6 +234,12 @@ async function onContact(message) {
     });
     return;
   }
+
+  // Claim the challenge for this user.
+  await TelegramLoginChallenge.updateOne(
+    { _id: challenge._id },
+    { $set: { telegramId, chatId: String(message.chat.id) } },
+  );
 
   const user = await findOrCreateByPhone(message.contact.phone_number, {
     id: telegramId,
