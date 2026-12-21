@@ -80,11 +80,11 @@ function LoginPage({
   notice,
 }) {
   return (
-    <div className="dark relative flex min-h-dvh flex-col overflow-hidden bg-[#05060f] px-4 py-6 sm:px-6">
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-slate-100 px-4 py-6 dark:bg-[#05060f] sm:px-6">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-40 -left-32 size-[30rem] animate-[float_9s_ease-in-out_infinite] rounded-full bg-cyan-500/35 blur-[120px]" />
-        <div className="absolute top-1/4 -right-32 size-[28rem] animate-[float_11s_ease-in-out_infinite_reverse] rounded-full bg-fuchsia-500/35 blur-[120px]" />
-        <div className="absolute -bottom-40 left-1/3 size-[26rem] animate-[float_13s_ease-in-out_infinite] rounded-full bg-violet-600/30 blur-[120px]" />
+        <div className="absolute -top-40 -left-32 size-[28rem] animate-[float_9s_ease-in-out_infinite] rounded-full bg-indigo-400/40 blur-[110px] dark:bg-cyan-500/35 dark:blur-[120px]" />
+        <div className="absolute top-1/4 -right-32 size-[26rem] animate-[float_11s_ease-in-out_infinite_reverse] rounded-full bg-fuchsia-400/35 blur-[110px] dark:bg-fuchsia-500/35 dark:blur-[120px]" />
+        <div className="absolute -bottom-40 left-1/3 size-[24rem] animate-[float_13s_ease-in-out_infinite] rounded-full bg-sky-400/30 blur-[110px] dark:bg-violet-600/30 dark:blur-[120px]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(15_23_42_/_0.07)_1px,transparent_0)] [background-size:22px_22px] dark:bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255_/_0.06)_1px,transparent_0)]" />
       </div>
 
@@ -124,9 +124,9 @@ function LoginPage({
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center py-8">
-        <div className="w-full max-w-5xl animate-fade-up rounded-[2rem] bg-gradient-to-br from-cyan-400/60 via-fuchsia-500/50 to-violet-600/60 p-px shadow-[0_0_100px_-20px_rgb(34_211_238_/_0.5)]">
-          <div className="grid overflow-hidden rounded-[calc(2rem-1px)] bg-[#0a0a18]/90 backdrop-blur-2xl lg:grid-cols-[1.05fr_1fr]">
-            <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-violet-900 via-fuchsia-900 to-cyan-900 p-10 text-white lg:flex">
+        <div className="w-full max-w-5xl animate-fade-up rounded-[2rem] bg-gradient-to-br from-white/80 via-white/40 to-indigo-200/60 p-px shadow-[0_40px_100px_-40px_rgb(30_27_75_/_0.45)] dark:from-cyan-400/60 dark:via-fuchsia-500/50 dark:to-violet-600/60 dark:shadow-[0_0_100px_-20px_rgb(34_211_238_/_0.5)]">
+          <div className="grid overflow-hidden rounded-[calc(2rem-1px)] bg-white/80 backdrop-blur-2xl lg:grid-cols-[1.05fr_1fr] dark:bg-[#0a0a18]/90">
+            <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 p-10 text-white dark:from-violet-900 dark:via-fuchsia-900 dark:to-cyan-900 lg:flex">
               <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(120deg,transparent_20%,rgb(255_255_255_/_0.12)_45%,transparent_70%)] bg-[length:250%_100%] animate-[shine_6s_linear_infinite]" />
               <div className="pointer-events-none absolute -top-24 -right-24 size-80 animate-pulse rounded-full bg-white/10 blur-3xl [animation-duration:5s]" />
               <div className="pointer-events-none absolute -bottom-32 -left-16 size-96 rounded-full bg-fuchsia-300/25 blur-3xl" />
