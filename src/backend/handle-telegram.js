@@ -59,18 +59,22 @@ async function getLoginStatus(challengeId) {
 
   const challenge = await TelegramLoginChallenge.findOne({
     challengeHash: hashChallenge(challengeId),
-    expiresAt: { $gt: new Date() },
   });
   if (!challenge) return { status: "expired" };
   if (challenge.status === "cancelled") return { status: "cancelled" };
   if (challenge.status === "blocked")
     return { status: "blocked", message: BLOCKED_MESSAGE };
-  if (challenge.status !== "approved") return { status: "pending" };
+  if (challenge.status !== "approved") {
+    // If the challenge expired but was never approved, report expired.
+    if (challenge.expiresAt && challenge.expiresAt.getTime() < Date.now()) {
+      return { status: "expired" };
+    }
+    return { status: "pending" };
+  }
 
   const completed = await TelegramLoginChallenge.findOneAndDelete({
     _id: challenge._id,
     status: "approved",
-    expiresAt: { $gt: new Date() },
   });
   if (!completed) return { status: "expired" };
 
@@ -154,7 +158,7 @@ async function onStart(message) {
 
   await sendStartMessage(
     message.chat.id,
-    "Telefon raqamingizni tasdiqlang. 2 daqiqa ichida yuboring.",
+    "Telefon raqamingizni tasdiqlang. 5 daqiqa ichida yuboring.",
     LOGIN_KEYBOARD,
   );
 }
@@ -192,12 +196,19 @@ async function onContact(message) {
     return;
   }
 
-  const challenge = await TelegramLoginChallenge.findOne({
+  let challenge = await TelegramLoginChallenge.findOne({
     telegramId,
     chatId: String(message.chat.id),
     status: "pending",
-    expiresAt: { $gt: new Date() },
   }).sort({ createdAt: -1 });
+
+  if (!challenge) {
+    // Fallback: match by telegramId only (chatId may differ).
+    challenge = await TelegramLoginChallenge.findOne({
+      telegramId,
+      status: "pending",
+    }).sort({ createdAt: -1 });
+  }
 
   if (!challenge) {
     await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
@@ -238,7 +249,6 @@ async function onContact(message) {
     {
       _id: challenge._id,
       status: "pending",
-      expiresAt: { $gt: new Date() },
     },
     {
       $set: {
