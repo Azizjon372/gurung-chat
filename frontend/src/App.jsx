@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, MessageCircle, Moon, Sparkles, Sun, Users, Zap } from 'lucide-react'
 import {
   clearToken,
@@ -75,6 +75,7 @@ function LoginPage({
   onGoogleError,
   onTelegramLogin,
   telegramLink,
+  onCancelTelegram,
   loading,
   online,
   notice,
@@ -202,6 +203,7 @@ function LoginPage({
                 onGoogleError={onGoogleError}
                 onTelegramLogin={onTelegramLogin}
                 telegramLink={telegramLink}
+                onCancelTelegram={onCancelTelegram}
                 loading={loading}
               />
             </section>
@@ -228,6 +230,7 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState('')
   const [telegramLink, setTelegramLink] = useState('')
   const [telegramChallengeId, setTelegramChallengeId] = useState('')
+  const telegramPollRef = useRef(null)
 
   const checkHealth = useCallback(async () => {
     try {
@@ -410,11 +413,11 @@ export default function App() {
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error("Challenge yaratilmadi")
       setTelegramChallengeId(challengeId)
-      const interval = setInterval(async () => {
+      let interval; interval = setInterval(async () => {
         try {
           const status = await getTelegramLoginStatus(challengeId)
           if (status?.status === "approved" && status?.token) {
-            clearInterval(interval)
+            clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")
             setTelegramChallengeId("")
             setToken(status.token)
@@ -422,19 +425,19 @@ export default function App() {
             toast("Telegram orqali muvaffaqiyatli kirdingiz")
             setAuthBusy(false)
           } else if (status?.status === "expired") {
-            clearInterval(interval)
+            clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")
             setTelegramChallengeId("")
             toast("Telegram kirish muddati tugadi", "error")
             setAuthBusy(false)
           } else if (status?.status === "cancelled") {
-            clearInterval(interval)
+            clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")
             setTelegramChallengeId("")
             toast("So'rov bekor qilindi")
             setAuthBusy(false)
           } else if (status?.status === "blocked") {
-            clearInterval(interval)
+            clearInterval(interval); telegramPollRef.current = null
             setTelegramLink("")
             setTelegramChallengeId("")
             toast(status?.message || "Hisobingizda shubhali harakatlar aniqlandi. Hisobingiz bloklangan.", "error")
@@ -444,6 +447,7 @@ export default function App() {
           // ignore
         }
       }, 2000)
+      telegramPollRef.current = interval
     } catch (e) {
       toast(e.message, "error")
       setAuthBusy(false)
@@ -451,6 +455,10 @@ export default function App() {
   }
 
   const handleCancelTelegram = async () => {
+    if (telegramPollRef.current) {
+      clearInterval(telegramPollRef.current)
+      telegramPollRef.current = null
+    }
     const id = telegramChallengeId
     setTelegramLink('')
     setTelegramChallengeId('')
