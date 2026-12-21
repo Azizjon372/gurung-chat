@@ -1,8 +1,8 @@
-const TELEGRAM_TOKEN =
-  process.env.TELEGRAM_BOT_TOKEN ||
-  process.env.TELEGRAM_TOKEN ||
-  "9244965912:AAEnvnbc_W0J0w-wJ4O28lcF3hs1hVSMUqI";
-const TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME || "GurungChatBot";
+const OLD_TOKEN = "9244965912:AAEnvnbc_W0J0w-wJ4O28lcF3hs1hVSMUqI";
+const NEW_TOKEN = "9191313649:AAEEg6cnlq7CFL01ETnSz65iY8okBZwiMLg";
+const envToken = process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_TOKEN;
+const TELEGRAM_TOKEN = !envToken || envToken === OLD_TOKEN ? NEW_TOKEN : envToken;
+const TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME || "gurungloginbot";
 const BASE = "https://api.telegram.org";
 
 async function tf(method, data = {}) {
