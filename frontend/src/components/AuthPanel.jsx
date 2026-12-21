@@ -9,6 +9,7 @@ import {
   Lock,
   LogIn,
   Mail,
+  MessageCircle,
   Phone,
   ShieldCheck,
   User,
@@ -31,7 +32,7 @@ const INITIAL_SIGNUP = {
 }
 
 const inputClass =
-  'h-11 rounded-xl border-border/70 bg-background/80 pl-10 shadow-none transition-all duration-200 focus-visible:border-indigo-400 focus-visible:bg-background focus-visible:ring-4 focus-visible:ring-indigo-500/15'
+  'h-12 rounded-2xl border-border/70 bg-background/80 pl-10 shadow-sm transition-all duration-200 focus-visible:border-indigo-400 focus-visible:bg-background focus-visible:ring-4 focus-visible:ring-indigo-500/15'
 
 const errorInputClass =
   'border-destructive/70 focus-visible:border-destructive focus-visible:ring-destructive/15'
@@ -318,6 +319,13 @@ export default function AuthPanel({
 
   return (
     <div className="w-full animate-fade-up">
+      <div className="mb-6 flex flex-col items-center gap-2 text-center">
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/40 ring-4 ring-indigo-500/15">
+          <MessageCircle className="size-7" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight">Gurung Chat</h1>
+        <p className="text-sm text-muted-foreground">Muloqot platformasiga xush kelibsiz</p>
+      </div>
       <div className="relative mb-7 flex rounded-2xl border border-border/70 bg-muted/60 p-1">
         <span
           className={cn(
@@ -507,7 +515,7 @@ export default function AuthPanel({
               onChange={setSignupField('gender')}
               aria-invalid={!!errors.gender}
               className={cn(
-                'h-11 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-sm shadow-none outline-none transition-all duration-200 focus-visible:border-indigo-400 focus-visible:ring-4 focus-visible:ring-indigo-500/15',
+                'h-12 w-full rounded-2xl border border-border/70 bg-background/80 px-3 text-sm shadow-sm outline-none transition-all duration-200 focus-visible:border-indigo-400 focus-visible:ring-4 focus-visible:ring-indigo-500/15',
                 errors.gender && 'border-destructive/70',
               )}
             >
