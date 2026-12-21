@@ -1718,7 +1718,7 @@ async function setup() {
         } catch (err) {
           console.error("[KeepAlive] ping failed:", err.message);
         }
-      }, 10 * 60 * 1000);
+      }, 5 * 60 * 1000);
     });
 
   } catch (error) {
