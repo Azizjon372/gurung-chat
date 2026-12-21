@@ -1685,6 +1685,13 @@ async function setup() {
       Conversation.syncIndexes(),
       User.syncIndexes(),
     ]);
+    // Ensure the old TTL index on expiresAt is removed (prevents premature expiry).
+    try {
+      await TelegramLoginChallenge.collection.dropIndex("expiresAt_1");
+      console.log("[Telegram] dropped old TTL index expiresAt_1");
+    } catch (e) {
+      // Index may not exist; ignore.
+    }
 
     app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
