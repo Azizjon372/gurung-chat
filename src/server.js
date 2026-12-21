@@ -1670,12 +1670,31 @@ app.get("/login-history", async (req, res) => {
 
 if (fs.existsSync(FRONTEND_DIST)) {
   app.use(express.static(FRONTEND_DIST));
-  app.use((req, res, next) => {
-    if (req.method !== "GET" || req.path.startsWith("/health")) {
-      next();
+  app.use((req, res) => {
+    if (req.method !== "GET") {
+      res.status(404).send("Not found");
       return;
     }
-    res.sendFile(path.join(FRONTEND_DIST, "index.html"));
+
+    // Faqat asosiy sahifa SPA sifatida xizmat qiladi; boshqa yo'llar
+    // haqiqiy 404 sahifasini qaytaradi (masalan /admin).
+    if (req.path === "/" || req.path === "/index.html") {
+      res.sendFile(path.join(FRONTEND_DIST, "index.html"));
+      return;
+    }
+
+    const notFoundPath = path.join(FRONTEND_DIST, "404.html");
+    if (fs.existsSync(notFoundPath)) {
+      res.status(404).sendFile(notFoundPath);
+      return;
+    }
+
+    res
+      .status(404)
+      .type("html")
+      .send(
+        "<!doctype html><html lang=\"uz\"><head><meta charset=\"utf-8\"><title>404 Page Not Found</title></head><body style=\"font-family:sans-serif;text-align:center;padding:60px\"><h1>404 Page Not Found</h1><p>So'ralgan sahifa topilmadi.</p><a href=\"/\">Bosh sahifaga qaytish</a></body></html>"
+      );
   });
 }
 
