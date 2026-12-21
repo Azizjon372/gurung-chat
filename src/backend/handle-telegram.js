@@ -340,6 +340,13 @@ async function onUpdate(update) {
 async function runPolling() {
   const bot = await tf("getMe");
   await tf("deleteWebhook", { drop_pending_updates: false });
+  try {
+    await tf("setMyCommands", {
+      commands: [{ command: "start", description: "Boshlash" }],
+    });
+  } catch (e) {
+    console.error("[Telegram] setMyCommands failed:", e.message);
+  }
   console.log(`[Telegram] polling started for @${bot.username}`);
   while (true) {
     try {
