@@ -91,6 +91,13 @@ export async function getTelegramLoginStatus(challengeId) {
   })
 }
 
+export async function cancelTelegramLogin(challengeId) {
+  return requestJson('/auth/telegram/cancel', {
+    method: 'POST',
+    body: JSON.stringify({ challengeId }),
+  })
+}
+
 export async function refreshAuthToken(token) {
   const data = await requestJson('/auth/refresh', {
     method: 'POST',

@@ -16,7 +16,7 @@ const telegramLoginChallengeSchema = new Schema({
   token: String,
   status: {
     type: String,
-    enum: ["pending", "approved"],
+    enum: ["pending", "approved", "cancelled", "blocked"],
     default: "pending",
   },
   expiresAt: {

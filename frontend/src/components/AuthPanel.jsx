@@ -191,6 +191,7 @@ export default function AuthPanel({
   onGoogleError,
   onTelegramLogin,
   telegramLink,
+  onCancelTelegram,
   loading,
 }) {
   const [mode, setMode] = useState('login')
@@ -419,6 +420,17 @@ export default function AuthPanel({
 
           <GoogleButton onClick={handleGoogleClick} disabled={loading} />
           <TelegramButton onClick={() => onTelegramLogin?.()} disabled={loading} />
+          {loading && telegramLink && (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => onCancelTelegram?.()}
+              className="h-11 w-full rounded-xl border-destructive/40 bg-background/80 font-medium text-destructive shadow-none transition-all duration-200 hover:bg-destructive/10 active:scale-[0.98]"
+            >
+              Bekor qilish
+            </Button>
+          )}
 
           <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="size-3.5 shrink-0 text-indigo-500" />
@@ -559,6 +571,17 @@ export default function AuthPanel({
           <div className="sm:col-span-2">
             <GoogleButton onClick={handleGoogleClick} disabled={loading} />
           <TelegramButton onClick={() => onTelegramLogin?.()} disabled={loading} />
+          {loading && telegramLink && (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => onCancelTelegram?.()}
+              className="h-11 w-full rounded-xl border-destructive/40 bg-background/80 font-medium text-destructive shadow-none transition-all duration-200 hover:bg-destructive/10 active:scale-[0.98]"
+            >
+              Bekor qilish
+            </Button>
+          )}
           </div>
         </form>
       )}

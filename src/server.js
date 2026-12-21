@@ -11,7 +11,7 @@ const { TypingStatus } = require("./models/typingModel.js");
 const { Conversation } = require("./models/conversationModel.js");
 const { setupSmsCollection } = require("./models/smsCollection.js");
 const { TelegramLoginChallenge } = require("./models/telegramLoginChallengeModel.js");
-const { createLoginRequest, getLoginStatus, runPolling } = require("./backend/handle-telegram.js");
+const { createLoginRequest, getLoginStatus, cancelLoginRequest, runPolling } = require("./backend/handle-telegram.js");
 const { TELEGRAM_TOKEN } = require("./backend/telegram.js");
 const app = express();
 const bcrypt = require("bcrypt");
@@ -238,6 +238,14 @@ app.post("/auth/telegram/start", async (req, res) => {
 app.post("/auth/telegram/status", async (req, res) => {
   try {
     res.send(await getLoginStatus(req.body?.challengeId));
+  } catch (error) {
+    res.status(500).send(error.message);
+  }
+});
+
+app.post("/auth/telegram/cancel", async (req, res) => {
+  try {
+    res.send(await cancelLoginRequest(req.body?.challengeId));
   } catch (error) {
     res.status(500).send(error.message);
   }

@@ -2,8 +2,12 @@ const crypto = require("node:crypto");
 const { tf, TELEGRAM_TOKEN, TELEGRAM_BOT_USERNAME } = require("./telegram");
 const { findOrCreateByPhone, makeToken } = require("./auth-telegram");
 const { TelegramLoginChallenge } = require("../models/telegramLoginChallengeModel");
+const { User } = require("../models/userModle");
 
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
+const BLOCKED_MESSAGE =
+  "Hisobingizda shubhali harakatlar aniqlandi. Hisobingiz bloklangan.";
+const CANCEL_TEXT = "❌ So'rovni bekor qilish";
 let lastId = 0;
 
 function hashChallenge(challengeId) {
@@ -30,6 +34,24 @@ async function createLoginRequest() {
   };
 }
 
+async function cancelLoginRequest(challengeId) {
+  if (typeof challengeId !== "string" || !/^[a-f0-9]{64}$/i.test(challengeId)) {
+    return { status: "expired" };
+  }
+
+  const challenge = await TelegramLoginChallenge.findOneAndUpdate(
+    {
+      challengeHash: hashChallenge(challengeId),
+      status: "pending",
+      expiresAt: { $gt: new Date() },
+    },
+    { $set: { status: "cancelled" } },
+    { new: true },
+  );
+  if (!challenge) return { status: "expired" };
+  return { status: "cancelled" };
+}
+
 async function getLoginStatus(challengeId) {
   if (typeof challengeId !== "string" || !/^[a-f0-9]{64}$/i.test(challengeId)) {
     return { status: "expired" };
@@ -40,6 +62,9 @@ async function getLoginStatus(challengeId) {
     expiresAt: { $gt: new Date() },
   });
   if (!challenge) return { status: "expired" };
+  if (challenge.status === "cancelled") return { status: "cancelled" };
+  if (challenge.status === "blocked")
+    return { status: "blocked", message: BLOCKED_MESSAGE };
   if (challenge.status !== "approved") return { status: "pending" };
 
   const completed = await TelegramLoginChallenge.findOneAndDelete({
@@ -67,15 +92,23 @@ async function sendIntro(chatId) {
   );
 }
 
+const LOGIN_KEYBOARD = {
+  keyboard: [
+    [{ text: "📱 Telefon raqamimni tasdiqlash", request_contact: true }],
+    [{ text: CANCEL_TEXT }],
+  ],
+  resize_keyboard: true,
+  one_time_keyboard: false,
+};
+
 async function onStart(message) {
   const match = (message.text || "").match(/^\/start(?:@\w+)?(?:\s+([a-f0-9]{64}))?/i);
   const challengeId = match && match[1];
 
   const telegramId = String(message.from.id);
 
-  // No login payload: just introduce the bot, do not ask for a phone number.
+  // No login payload: do not send any intro message.
   if (!challengeId) {
-    await sendIntro(message.chat.id);
     return;
   }
 
@@ -104,15 +137,52 @@ async function onStart(message) {
     return;
   }
 
+  // Blocked user: do not proceed, notify.
+  const existingUser = await User.findOne({ "telegram.id": telegramId })
+    .select("isBlocked")
+    .lean();
+  if (existingUser?.isBlocked) {
+    await TelegramLoginChallenge.updateOne(
+      { _id: challenge._id },
+      { $set: { status: "blocked" } },
+    );
+    await sendStartMessage(message.chat.id, BLOCKED_MESSAGE, {
+      remove_keyboard: true,
+    });
+    return;
+  }
+
   await sendStartMessage(
     message.chat.id,
     "Telefon raqamingizni tasdiqlang. 2 daqiqa ichida yuboring.",
-    {
-      keyboard: [[{ text: "Telefon raqamimni tasdiqlash", request_contact: true }]],
-      resize_keyboard: true,
-      one_time_keyboard: true,
-    },
+    LOGIN_KEYBOARD,
   );
+}
+
+async function onCancel(message) {
+  const telegramId = String(message.from.id);
+  const challenge = await TelegramLoginChallenge.findOne({
+    telegramId,
+    chatId: String(message.chat.id),
+    status: "pending",
+    expiresAt: { $gt: new Date() },
+  }).sort({ createdAt: -1 });
+
+  if (!challenge) {
+    await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
+      remove_keyboard: true,
+    });
+    return;
+  }
+
+  await TelegramLoginChallenge.updateOne(
+    { _id: challenge._id },
+    { $set: { status: "cancelled" } },
+  );
+
+  await sendStartMessage(message.chat.id, "So'rov bekor qilindi.", {
+    remove_keyboard: true,
+  });
 }
 
 async function onContact(message) {
@@ -142,6 +212,18 @@ async function onContact(message) {
     firstName: message.from.first_name,
     lastName: message.from.last_name,
   });
+
+  if (user.isBlocked) {
+    await TelegramLoginChallenge.updateOne(
+      { _id: challenge._id },
+      { $set: { status: "blocked" } },
+    );
+    await sendStartMessage(message.chat.id, BLOCKED_MESSAGE, {
+      remove_keyboard: true,
+    });
+    return;
+  }
+
   const token = makeToken(user);
   const { LoginLog } = require("../models/loginLogModel");
   await LoginLog.create({
@@ -192,14 +274,19 @@ async function onUpdate(update) {
       return;
     }
 
-    // Any other text: do not start a login flow; just remind how to log in.
-    if (message.text) {
-      await sendIntro(message.chat.id);
+    if (message.contact) {
+      await onContact(message);
       return;
     }
 
-    if (message.contact) {
-      await onContact(message);
+    if (message.text && message.text.trim().toLowerCase().includes("bekor")) {
+      await onCancel(message);
+      return;
+    }
+
+    // Any other text: do not send an intro message.
+    if (message.text) {
+      return;
     }
   } catch (error) {
     console.error("[Telegram] Update processing failed:", error.message);
@@ -237,6 +324,7 @@ async function runPolling() {
 module.exports = {
   createLoginRequest,
   getLoginStatus,
+  cancelLoginRequest,
   runPolling,
   onUpdate,
 };

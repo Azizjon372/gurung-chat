@@ -5,6 +5,7 @@ import {
   fetchHealth,
   fetchProfile,
   getToken,
+  cancelTelegramLogin,
   getTelegramLoginStatus,
   googleLogin,
   login,
@@ -226,6 +227,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
   const [telegramLink, setTelegramLink] = useState('')
+  const [telegramChallengeId, setTelegramChallengeId] = useState('')
 
   const checkHealth = useCallback(async () => {
     try {
@@ -407,12 +409,14 @@ export default function App() {
       }
       const challengeId = data?.challengeId
       if (!challengeId) throw new Error("Challenge yaratilmadi")
+      setTelegramChallengeId(challengeId)
       const interval = setInterval(async () => {
         try {
           const status = await getTelegramLoginStatus(challengeId)
           if (status?.status === "approved" && status?.token) {
             clearInterval(interval)
             setTelegramLink("")
+            setTelegramChallengeId("")
             setToken(status.token)
             setAuthToken(status.token)
             toast("Telegram orqali muvaffaqiyatli kirdingiz")
@@ -420,7 +424,20 @@ export default function App() {
           } else if (status?.status === "expired") {
             clearInterval(interval)
             setTelegramLink("")
+            setTelegramChallengeId("")
             toast("Telegram kirish muddati tugadi", "error")
+            setAuthBusy(false)
+          } else if (status?.status === "cancelled") {
+            clearInterval(interval)
+            setTelegramLink("")
+            setTelegramChallengeId("")
+            toast("So'rov bekor qilindi")
+            setAuthBusy(false)
+          } else if (status?.status === "blocked") {
+            clearInterval(interval)
+            setTelegramLink("")
+            setTelegramChallengeId("")
+            toast(status?.message || "Hisobingizda shubhali harakatlar aniqlandi. Hisobingiz bloklangan.", "error")
             setAuthBusy(false)
           }
         } catch {
@@ -431,6 +448,21 @@ export default function App() {
       toast(e.message, "error")
       setAuthBusy(false)
     }
+  }
+
+  const handleCancelTelegram = async () => {
+    const id = telegramChallengeId
+    setTelegramLink('')
+    setTelegramChallengeId('')
+    setAuthBusy(false)
+    if (id) {
+      try {
+        await cancelTelegramLogin(id)
+      } catch {
+        // ignore
+      }
+    }
+    toast("So'rov bekor qilindi")
   }
 
   const handleLogout = () => {
@@ -453,6 +485,7 @@ export default function App() {
           onGoogleError={(message) => toast(message, 'error')}
           onTelegramLogin={handleTelegramLogin}
           telegramLink={telegramLink}
+          onCancelTelegram={handleCancelTelegram}
           loading={authBusy}
           online={online}
           notice={authNotice}
