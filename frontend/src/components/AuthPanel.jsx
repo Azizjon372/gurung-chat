@@ -32,7 +32,7 @@ const INITIAL_SIGNUP = {
 }
 
 const inputClass =
-  'h-12 rounded-2xl border-border/70 bg-background/80 pl-10 shadow-sm transition-all duration-200 focus-visible:border-indigo-400 focus-visible:bg-background focus-visible:ring-4 focus-visible:ring-indigo-500/15'
+  'h-12 rounded-2xl border-white/10 bg-white/5 pl-10 text-white shadow-sm transition-all duration-200 placeholder:text-white/40 focus-visible:border-cyan-400 focus-visible:bg-white/10 focus-visible:ring-4 focus-visible:ring-cyan-500/25'
 
 const errorInputClass =
   'border-destructive/70 focus-visible:border-destructive focus-visible:ring-destructive/15'
@@ -50,13 +50,13 @@ const PASSWORD_CHECKS = [
 function Field({ icon: Icon, htmlFor, label, error, children }) {
   return (
     <div className="grid gap-1.5">
-      <Label htmlFor={htmlFor} className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+      <Label htmlFor={htmlFor} className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">
         {label}
       </Label>
       <div className="group relative">
         <Icon
           className={cn(
-            'pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-indigo-500',
+            'pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/60 transition-colors group-focus-within:text-indigo-500',
             error && 'text-destructive group-focus-within:text-destructive',
           )}
         />
@@ -103,7 +103,7 @@ function GoogleButton({ onClick, disabled }) {
       size="lg"
       onClick={onClick}
       disabled={disabled}
-      className="h-11 w-full rounded-xl border-border/70 bg-background/80 font-medium shadow-none transition-all duration-200 hover:border-indigo-300 hover:bg-background active:scale-[0.98] [&_svg]:size-4"
+      className="h-11 w-full rounded-xl border-white/15 bg-white/5 font-medium text-white shadow-none transition-all duration-200 hover:border-cyan-400/60 hover:bg-white/10 active:scale-[0.98] [&_svg]:size-4"
     >
       <GoogleIcon />
       Google bilan davom etish
@@ -127,7 +127,7 @@ function TelegramButton({ onClick, disabled }) {
       size="lg"
       onClick={onClick}
       disabled={disabled}
-      className="h-11 w-full rounded-xl border-border/70 bg-background/80 font-medium shadow-none transition-all duration-200 hover:border-sky-300 hover:bg-background active:scale-[0.98] [&_svg]:size-4"
+      className="h-11 w-full rounded-xl border-white/15 bg-white/5 font-medium text-white shadow-none transition-all duration-200 hover:border-cyan-400/60 hover:bg-white/10 active:scale-[0.98] [&_svg]:size-4"
     >
       <TelegramIcon />
       Telegram bilan davom etish
@@ -141,7 +141,7 @@ function PasswordToggle({ shown, onToggle }) {
       type="button"
       onClick={onToggle}
       aria-label={shown ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
-      className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-white/60 transition hover:bg-muted hover:text-foreground"
     >
       {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
     </button>
@@ -154,9 +154,9 @@ function PasswordStrength({ value }) {
   const labels = ['', 'Juda zaif', 'Zaif', 'Yaxshi', 'Kuchli']
 
   return (
-    <div className="space-y-2 rounded-xl border border-border/60 bg-muted/40 p-3">
+    <div className="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="text-muted-foreground">Parol kuchi</span>
+        <span className="text-white/60">Parol kuchi</span>
         <span className="font-semibold text-foreground">{value ? labels[passed] : '—'}</span>
       </div>
       <div className="grid grid-cols-4 gap-1">
@@ -170,7 +170,7 @@ function PasswordStrength({ value }) {
           />
         ))}
       </div>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/60">
         {PASSWORD_CHECKS.map((c) => {
           const ok = c.test(value)
           return (
@@ -323,13 +323,13 @@ export default function AuthPanel({
         <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/40 ring-4 ring-indigo-500/15">
           <MessageCircle className="size-7" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight">Gurung Chat</h1>
-        <p className="text-sm text-muted-foreground">Muloqot platformasiga xush kelibsiz</p>
+        <h1 className="text-2xl font-bold tracking-tight text-white">Gurung Chat</h1>
+        <p className="text-sm text-white/60">Muloqot platformasiga xush kelibsiz</p>
       </div>
-      <div className="relative mb-7 flex rounded-2xl border border-border/70 bg-muted/60 p-1">
+      <div className="relative mb-7 flex rounded-2xl border border-white/10 bg-white/5 p-1 backdrop-blur">
         <span
           className={cn(
-            'absolute inset-y-1 w-1/2 rounded-xl bg-background shadow-sm transition-transform duration-300 ease-out',
+            'absolute inset-y-1 w-1/2 rounded-xl bg-white/10 shadow-sm transition-transform duration-300 ease-out',
             mode === 'login' ? 'translate-x-0' : 'translate-x-full',
           )}
           aria-hidden
@@ -339,7 +339,7 @@ export default function AuthPanel({
           onClick={() => switchMode('login')}
           className={cn(
             'relative z-10 flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-            mode === 'login' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+            mode === 'login' ? 'text-white' : 'text-white/50 hover:text-white',
           )}
         >
           <LogIn className="size-4" />
@@ -350,7 +350,7 @@ export default function AuthPanel({
           onClick={() => switchMode('signup')}
           className={cn(
             'relative z-10 flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-            mode === 'signup' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+            mode === 'signup' ? 'text-white' : 'text-white/50 hover:text-white',
           )}
         >
           <UserPlus className="size-4" />
@@ -359,10 +359,10 @@ export default function AuthPanel({
       </div>
 
       <div key={mode} className="animate-fade-up">
-        <h2 className="text-2xl font-semibold tracking-tight">
+        <h2 className="text-2xl font-semibold tracking-tight text-white">
           {mode === 'login' ? 'Xush kelibsiz' : 'Hisob yarating'}
         </h2>
-        <p className="mt-1.5 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-sm text-white/60">
           {mode === 'login' ? 'Email va parolingizni kiriting.' : "Bir daqiqada ro'yxatdan o'ting."}
         </p>
       </div>
@@ -405,7 +405,7 @@ export default function AuthPanel({
             type="submit"
             size="lg"
             disabled={loading}
-            className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-indigo-500/25 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-indigo-500/40 active:scale-[0.98] [&_svg]:size-4"
+            className="group mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-cyan-500 via-violet-600 to-fuchsia-600 bg-[length:200%_100%] text-white shadow-lg shadow-cyan-500/30 transition-all duration-300 hover:bg-[position:100%_0] hover:shadow-xl hover:shadow-fuchsia-500/40 active:scale-[0.98] [&_svg]:size-4"
           >
             {loading ? (
               <>
@@ -420,7 +420,7 @@ export default function AuthPanel({
             )}
           </Button>
 
-          <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-3 text-[11px] text-white/60">
             <span className="h-px flex-1 bg-border" />
             yoki
             <span className="h-px flex-1 bg-border" />
@@ -440,12 +440,12 @@ export default function AuthPanel({
             </Button>
           )}
 
-          <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-white/60">
             <ShieldCheck className="size-3.5 shrink-0 text-indigo-500" />
             Ma'lumotlaringiz shifrlangan sessiya orqali xavfsiz saqlanadi.
           </div>
 
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="text-center text-xs text-white/60">
             Hisobingiz yo'qmi?{' '}
             <button
               type="button"
@@ -506,7 +506,7 @@ export default function AuthPanel({
             />
           </Field>
           <div className="grid gap-1.5">
-            <Label htmlFor="reg-gender" className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            <Label htmlFor="reg-gender" className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">
               Jins
             </Label>
             <select
@@ -570,7 +570,7 @@ export default function AuthPanel({
             )}
           </Button>
 
-          <div className="flex items-center gap-3 text-[11px] text-muted-foreground sm:col-span-2">
+          <div className="flex items-center gap-3 text-[11px] text-white/60 sm:col-span-2">
             <span className="h-px flex-1 bg-border" />
             yoki
             <span className="h-px flex-1 bg-border" />
