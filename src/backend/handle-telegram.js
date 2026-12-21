@@ -111,8 +111,13 @@ async function onStart(message) {
 
   const telegramId = String(message.from.id);
 
-  // No login payload: do not send any intro message.
+  // No login payload: guide the user to the site instead of a welcome intro.
   if (!challengeId) {
+    await sendStartMessage(
+      message.chat.id,
+      "Bu bot Gurung Chat sayti orqali kirish uchun. Kirish uchun saytga o'ting: https://gurung-chat.onrender.com/",
+      { remove_keyboard: true },
+    );
     return;
   }
 
