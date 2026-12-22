@@ -243,7 +243,7 @@ app.get("/telegram/test", async (req, res) => {
     const me = await tf("getMe");
     res.send({ ok: true, tokenSet: true, username: TELEGRAM_BOT_USERNAME, bot: me });
   } catch (e) {
-    res.status(500).send({ ok: false, error: e.message });
+    res.status(500).send({ ok: false, error: e.message, cause: e.cause?.message || e.cause, stack: e.stack });
   }
 });
 
