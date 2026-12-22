@@ -260,14 +260,18 @@ async function onContact(message) {
   }
 
   const token = makeToken(user);
-  const { LoginLog } = require("../models/loginLogModel");
-  await LoginLog.create({
-    user: user._id,
-    email: user.email,
-    ip: "telegram",
-    userAgent: "telegram_bot",
-    source: "telegram",
-  });
+  try {
+    const { LoginLog } = require("../models/loginLogModel");
+    await LoginLog.create({
+      user: user._id,
+      email: user.email,
+      ip: "telegram",
+      userAgent: "telegram_bot",
+      source: "telegram",
+    });
+  } catch (logError) {
+    console.error("[Telegram] LoginLog create failed:", logError.message);
+  }
 
   const approved = await TelegramLoginChallenge.findOneAndUpdate(
     {
@@ -285,17 +289,25 @@ async function onContact(message) {
   );
 
   if (!approved) {
-    await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
-      remove_keyboard: true,
-    });
+    try {
+      await sendStartMessage(message.chat.id, "Sessiya vaqti tugadi. Boshqatdan urinib ko'ring.", {
+        remove_keyboard: true,
+      });
+    } catch (notifyError) {
+      console.error("[Telegram] Could not notify user:", notifyError.message);
+    }
     return;
   }
 
-  await sendStartMessage(
-    message.chat.id,
-    "Telefon raqamingiz tasdiqlandi. Sayt oynasida tizimga avtomatik kirasiz.",
-    { remove_keyboard: true },
-  );
+  try {
+    await sendStartMessage(
+      message.chat.id,
+      "Telefon raqamingiz tasdiqlandi. Sayt oynasida tizimga avtomatik kirasiz.",
+      { remove_keyboard: true },
+    );
+  } catch (notifyError) {
+    console.error("[Telegram] Could not send success message:", notifyError.message);
+  }
 }
 
 async function onUpdate(update) {
@@ -323,7 +335,7 @@ async function onUpdate(update) {
       return;
     }
   } catch (error) {
-    console.error("[Telegram] Update processing failed:", error.message);
+    console.error("[Telegram] Update processing failed:", error && error.stack ? error.stack : error);
     if (message?.chat?.id) {
       try {
         await sendStartMessage(
@@ -337,9 +349,27 @@ async function onUpdate(update) {
   }
 }
 
-async function runPolling() {
-  const bot = await tf("getMe");
-  await tf("deleteWebhook", { drop_pending_updates: false });
+const BOT_NAME = "Gurung Chat";
+const BOT_DESCRIPTION =
+  "Gurung Chat sayti orqali kirish uchun bot. Sayt: https://gurung-chat.onrender.com/ Telefon raqamingizni tasdiqlang. Spam va reklama yo'q.";
+const BOT_SHORT_DESCRIPTION = "Gurung Chat - foydalanuvchilar bilan muloqot va kirish boti.";
+
+async function configureBotProfile() {
+  try {
+    await tf("setMyName", { name: BOT_NAME });
+  } catch (e) {
+    console.error("[Telegram] setMyName failed:", e.message);
+  }
+  try {
+    await tf("setMyDescription", { description: BOT_DESCRIPTION });
+  } catch (e) {
+    console.error("[Telegram] setMyDescription failed:", e.message);
+  }
+  try {
+    await tf("setMyShortDescription", { short_description: BOT_SHORT_DESCRIPTION });
+  } catch (e) {
+    console.error("[Telegram] setMyShortDescription failed:", e.message);
+  }
   try {
     await tf("setMyCommands", {
       commands: [{ command: "start", description: "Boshlash" }],
@@ -347,6 +377,12 @@ async function runPolling() {
   } catch (e) {
     console.error("[Telegram] setMyCommands failed:", e.message);
   }
+}
+
+async function runPolling() {
+  const bot = await tf("getMe");
+  await tf("deleteWebhook", { drop_pending_updates: false });
+  await configureBotProfile();
   console.log(`[Telegram] polling started for @${bot.username}`);
   while (true) {
     try {
@@ -368,4 +404,5 @@ module.exports = {
   cancelLoginRequest,
   runPolling,
   onUpdate,
+  configureBotProfile,
 };

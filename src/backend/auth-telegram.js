@@ -11,9 +11,10 @@ async function findOrCreateByPhone(phone, telegramUser) {
   }
 
   const telegramId = String(telegramUser.id);
+  const email = `telegram-${telegramId}@tglogin.local`;
+
   let user = await User.findOne({ phoneNumber: normalizedPhone });
   if (!user) {
-    const email = `telegram-${telegramId}@tglogin.local`;
     const existingEmail = await User.findOne({ email });
     if (existingEmail) {
       throw new Error("Telegram akkaunti boshqa telefon raqami bilan ro'yxatdan o'tgan");
@@ -25,25 +26,46 @@ async function findOrCreateByPhone(phone, telegramUser) {
     );
     const firstName = String(telegramUser.firstName || "").trim();
     const lastName = String(telegramUser.lastName || "").trim();
-    user = new User({
-      firstName: firstName.length >= 3 ? firstName : "Telegram",
-      lastName: lastName.length >= 3 ? lastName : "User",
-      email,
-      phoneNumber: normalizedPhone,
-      password,
-      // gender not set for telegram users
-    });
-    await user.save();
+    try {
+      user = await User.create({
+        firstName: firstName.length >= 3 ? firstName : "Telegram",
+        lastName: lastName.length >= 3 ? lastName : "User",
+        email,
+        phoneNumber: normalizedPhone,
+        password,
+      });
+    } catch (error) {
+      // Handle races/duplicate inserts from concurrent webhook deliveries.
+      if (error && error.code === 11000) {
+        user = await User.findOne({
+          $or: [{ phoneNumber: normalizedPhone }, { email }],
+        });
+        if (!user) {
+          throw error;
+        }
+      } else {
+        throw error;
+      }
+    }
   }
 
   if (user.telegram?.id && user.telegram.id !== telegramId) {
     throw new Error("Bu telefon raqami boshqa Telegram akkauntiga ulangan");
   }
 
+  await User.updateOne(
+    { _id: user._id },
+    {
+      $set: {
+        "telegram.id": telegramId,
+        "telegram.username": telegramUser.username || undefined,
+      },
+    },
+  );
+
   user.telegram = user.telegram || {};
   user.telegram.id = telegramId;
   user.telegram.username = telegramUser.username || undefined;
-  await user.save();
 
   return user;
 }

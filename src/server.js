@@ -11,7 +11,7 @@ const { TypingStatus } = require("./models/typingModel.js");
 const { Conversation } = require("./models/conversationModel.js");
 const { setupSmsCollection } = require("./models/smsCollection.js");
 const { TelegramLoginChallenge } = require("./models/telegramLoginChallengeModel.js");
-const { createLoginRequest, getLoginStatus, cancelLoginRequest, runPolling, onUpdate } = require("./backend/handle-telegram.js");
+const { createLoginRequest, getLoginStatus, cancelLoginRequest, runPolling, onUpdate, configureBotProfile } = require("./backend/handle-telegram.js");
 const { tf, TELEGRAM_TOKEN } = require("./backend/telegram.js");
 const app = express();
 const bcrypt = require("bcrypt");
@@ -1732,6 +1732,7 @@ async function setup() {
               await tf("deleteWebhook", { drop_pending_updates: false });
               await tf("setWebhook", { url: webhookUrl, allowed_updates: ["message"] });
               console.log(`[Telegram] webhook set to ${webhookUrl}`);
+              await configureBotProfile();
             } catch (err) {
               console.error("[Telegram] webhook setup failed, falling back to polling:", err.message);
               while (true) {
