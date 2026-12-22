@@ -236,16 +236,6 @@ app.get("/health", (req, res, next) => {
   res.send("Server is healthy");
 });
 
-app.get("/telegram/test", async (req, res) => {
-  try {
-    const { tf, TELEGRAM_TOKEN, TELEGRAM_BOT_USERNAME } = require("./backend/telegram");
-    if (!TELEGRAM_TOKEN) throw new Error("TELEGRAM_BOT_TOKEN sozlanmagan");
-    const me = await tf("getMe");
-    res.send({ ok: true, tokenSet: true, username: TELEGRAM_BOT_USERNAME, bot: me });
-  } catch (e) {
-    res.status(500).send({ ok: false, error: e.message, cause: e.cause?.message || e.cause, stack: e.stack });
-  }
-});
 
 app.post("/auth/telegram/start", async (req, res) => {
   try {
