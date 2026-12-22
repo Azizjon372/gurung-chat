@@ -225,11 +225,11 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
   const Sidebar = (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-border/40 bg-[#0d0d18]/90 backdrop-blur-2xl transition-transform md:static md:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-border/40 bg-card/90 backdrop-blur-2xl transition-transform md:static md:translate-x-0',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
       )}
     >
-      <div className="relative overflow-hidden border-b border-white/5 px-5 py-5">
+      <div className="relative overflow-hidden border-b border-border/60 px-5 py-5">
         <div className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-indigo-500/30 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <div className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-xl shadow-indigo-500/40">
@@ -237,12 +237,12 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold tracking-tight">Gurung Chat</p>
-            <p className="text-[11px] text-indigo-300/80">Admin boshqaruv</p>
+            <p className="text-[11px] text-indigo-600/80 dark:text-indigo-300/80">Admin boshqaruv</p>
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="ml-auto rounded-full p-1.5 text-muted-foreground hover:bg-white/5 md:hidden"
+            className="ml-auto rounded-full p-1.5 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 md:hidden"
             aria-label="Yopish"
           >
             <X className="size-4" />
@@ -263,10 +263,10 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
               'group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition',
               section === id
                 ? 'bg-gradient-to-r from-indigo-500/25 via-violet-500/15 to-fuchsia-500/10 text-white ring-1 ring-indigo-400/30 shadow-lg shadow-indigo-500/10'
-                : 'text-muted-foreground hover:bg-white/5 hover:text-foreground',
+                : 'text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground',
             )}
           >
-            <Icon className={cn('size-4 transition', section === id && 'text-indigo-300')} />
+            <Icon className={cn('size-4 transition', section === id && 'text-indigo-600 dark:text-indigo-300')} />
             {label}
             {section === id && (
               <span className="ml-auto size-1.5 rounded-full bg-indigo-400 shadow-[0_0_8px_rgb(129_140_248)]" />
@@ -275,14 +275,14 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
         ))}
       </nav>
 
-      <div className="space-y-3 border-t border-white/5 p-4">
-        <div className="flex items-center gap-3 rounded-2xl border border-white/5 bg-white/5 p-3 backdrop-blur">
+      <div className="space-y-3 border-t border-border/60 p-4">
+        <div className="flex items-center gap-3 rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-3 backdrop-blur">
           <Avatar user={profile} className="size-9 ring-2 ring-indigo-500/40" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold">{profile?.firstName} {profile?.lastName}</p>
             <p className="truncate text-[10px] text-muted-foreground">{profile?.email}</p>
           </div>
-          <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[9px] font-semibold text-indigo-300">
+          <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[9px] font-semibold text-indigo-600 dark:text-indigo-300">
             Admin
           </span>
         </div>
@@ -292,14 +292,14 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
             size="icon"
             onClick={onToggleTheme}
             title="Mavzuni almashtirish"
-            className="flex-1 rounded-xl border-white/10 bg-white/5 hover:bg-white/10"
+            className="flex-1 rounded-xl border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
           >
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
           <Button
             variant="outline"
             onClick={onLogout}
-            className="flex-1 rounded-xl border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+            className="flex-1 rounded-xl border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
           >
             <LogOut className="size-4" />
             Chiqish
@@ -312,12 +312,12 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
   const renderDashboard = () => (
     <div className="space-y-6">
       {/* hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/5 bg-gradient-to-br from-indigo-600/20 via-violet-600/10 to-fuchsia-600/20 p-6 backdrop-blur-xl sm:p-8">
+      <div className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-br from-indigo-600/20 via-violet-600/10 to-fuchsia-600/20 p-6 backdrop-blur-xl sm:p-8">
         <div className="pointer-events-none absolute -top-20 -right-20 size-60 rounded-full bg-fuchsia-500/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-16 size-72 rounded-full bg-indigo-500/30 blur-3xl" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-medium tracking-wide text-indigo-300 uppercase">Xush kelibsiz</p>
+            <p className="text-xs font-medium tracking-wide text-indigo-600 dark:text-indigo-300 uppercase">Xush kelibsiz</p>
             <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
               Salom, {profile?.firstName}!
             </h2>
@@ -339,7 +339,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
         {STAT_CARDS.map(({ key, label, icon: Icon, tone, hint }) => (
           <div
             key={key}
-            className="group relative overflow-hidden rounded-2xl border border-white/5 bg-white/5 p-4 backdrop-blur-xl transition hover:border-indigo-400/30 hover:shadow-xl hover:shadow-indigo-500/10"
+            className="group relative overflow-hidden rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-4 backdrop-blur-xl transition hover:border-indigo-400/30 hover:shadow-xl hover:shadow-indigo-500/10"
           >
             <div className="flex items-start justify-between">
               <div className={cn('flex size-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg', tone)}>
@@ -360,13 +360,13 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
       {/* charts + recent */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* bar chart: key metrics */}
-        <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl lg:col-span-2">
+        <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl lg:col-span-2">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold">Asosiy ko\u2019rsatkichlar</h3>
               <p className="text-xs text-muted-foreground">Umumiy statistika (nisbiy)</p>
             </div>
-            <BarChart3 className="size-4 text-indigo-300" />
+            <BarChart3 className="size-4 text-indigo-600 dark:text-indigo-300" />
           </div>
           <div className="mt-5 space-y-3">
             {[
@@ -384,7 +384,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                     <span className="text-muted-foreground">{row.label}</span>
                     <span className="font-semibold">{row.value.toLocaleString()}</span>
                   </div>
-                  <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/5">
+                  <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-black/5 dark:bg-white/5">
                     <div
                       className={cn('h-full rounded-full bg-gradient-to-r transition-all duration-700', row.tone)}
                       style={{ width: `${pct}%` }}
@@ -397,13 +397,13 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
         </div>
 
         {/* donut-ish: users status */}
-        <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl">
+        <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold">Foydalanuvchilar holati</h3>
               <p className="text-xs text-muted-foreground">Jami: {users.length}</p>
             </div>
-            <Users className="size-4 text-indigo-300" />
+            <Users className="size-4 text-indigo-600 dark:text-indigo-300" />
           </div>
           <div className="mt-5 flex flex-col items-center gap-4">
             <div className="relative flex size-32 items-center justify-center">
@@ -473,7 +473,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
       </div>
 
       {/* recent users */}
-      <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold">So\u2019nggi foydalanuvchilar</h3>
@@ -482,7 +482,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           <button
             type="button"
             onClick={() => setSection('users')}
-            className="text-xs font-medium text-indigo-300 hover:underline"
+            className="text-xs font-medium text-indigo-600 dark:text-indigo-300 hover:underline"
           >
             Barchasi \u2192
           </button>
@@ -495,7 +495,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                 <p className="truncate text-sm font-medium">
                   {user.firstName} {user.lastName}
                   {user.isAdmin && (
-                    <span className="ml-2 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[9px] font-semibold text-indigo-300">
+                    <span className="ml-2 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[9px] font-semibold text-indigo-600 dark:text-indigo-300">
                       Admin
                     </span>
                   )}
@@ -505,7 +505,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
               <div className="text-right">
                 <p className="text-[11px] text-muted-foreground">{formatDate(user.createdAt)}</p>
                 {user.isBlocked && (
-                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[9px] font-semibold text-rose-300">
+                  <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[9px] font-semibold text-rose-600 dark:text-rose-300">
                     Bloklangan
                   </span>
                 )}
@@ -514,7 +514,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                 variant="ghost"
                 size="icon"
                 onClick={() => openDetail(user)}
-                className="rounded-xl hover:bg-white/10"
+                className="rounded-xl hover:bg-black/10 dark:hover:bg-white/10"
                 title="Batafsil"
               >
                 <SlidersHorizontal className="size-4" />
@@ -532,7 +532,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
   const renderUsers = () => (
     <div className="space-y-4">
       {/* toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-white/5 bg-white/5 p-4 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-4 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-sm">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -540,13 +540,13 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Ism, email yoki username..."
-              className="h-10 rounded-xl border-white/10 bg-white/5 pl-9 shadow-none focus-visible:ring-indigo-500/40"
+              className="h-10 rounded-xl border-border/60 bg-black/5 dark:bg-white/5 pl-9 shadow-none focus-visible:ring-indigo-500/40"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-white/10"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
                 aria-label="Tozalash"
               >
                 <X className="size-3.5" />
@@ -567,8 +567,8 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                 className={cn(
                   'rounded-full border px-3 py-1.5 text-xs font-medium transition',
                   statusFilter === f.id
-                    ? 'border-indigo-400/40 bg-indigo-500/20 text-indigo-200'
-                    : 'border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground',
+                    ? 'border-indigo-400/40 bg-indigo-500/20 text-indigo-700 dark:text-indigo-200'
+                    : 'border-border/60 bg-black/5 dark:bg-white/5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10 hover:text-foreground',
                 )}
               >
                 {f.label}
@@ -582,7 +582,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
             <select
               value={sortKey}
               onChange={(e) => setSortKey(e.target.value)}
-              className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500/40"
+              className="rounded-lg border border-border/60 bg-black/5 dark:bg-white/5 px-2 py-1.5 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500/40"
             >
               <option value="createdAt">Sana</option>
               <option value="name">Ism</option>
@@ -591,7 +591,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
             <button
               type="button"
               onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-              className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+              className="rounded-lg border border-border/60 bg-black/5 dark:bg-white/5 p-1.5 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10 hover:text-foreground"
               title={sortDir === 'asc' ? "O'sish" : "Kamayish"}
             >
               {sortDir === 'asc' ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
@@ -600,7 +600,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           <Button
             variant="outline"
             onClick={exportCsv}
-            className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10"
+            className="rounded-xl border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
             title="CSV yuklab olish"
           >
             <Download className="size-4" />
@@ -610,7 +610,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
       </div>
 
       {/* table */}
-      <div className="overflow-hidden rounded-2xl border border-white/5 bg-white/5 backdrop-blur-xl">
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 backdrop-blur-xl">
         {loadingUsers && users.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Yuklanmoqda\u2026</p>
         ) : filteredSortedUsers.length === 0 ? (
@@ -619,7 +619,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           <>
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
-                <thead className="bg-white/5 text-xs text-muted-foreground">
+                <thead className="bg-black/5 dark:bg-white/5 text-xs text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3 text-left font-medium">Foydalanuvchi</th>
                     <th className="px-4 py-3 text-left font-medium">Email</th>
@@ -631,7 +631,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {pageUsers.map((user) => (
-                    <tr key={user._id} className="transition hover:bg-white/5">
+                    <tr key={user._id} className="transition hover:bg-black/5 dark:hover:bg-white/5">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar user={user} className={cn('size-9 ring-1 ring-white/10', user.isBlocked && 'opacity-50 grayscale')} />
@@ -650,16 +650,16 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">
                           {user.isAdmin && (
-                            <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
+                            <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">
                               Admin
                             </span>
                           )}
                           {user.isBlocked ? (
-                            <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                            <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-300">
                               Bloklangan
                             </span>
                           ) : (
-                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
                               Faol
                             </span>
                           )}
@@ -672,7 +672,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                             variant="ghost"
                             size="icon"
                             onClick={() => openDetail(user)}
-                            className="rounded-xl hover:bg-white/10"
+                            className="rounded-xl hover:bg-black/10 dark:hover:bg-white/10"
                             title="Batafsil"
                           >
                             <SlidersHorizontal className="size-4" />
@@ -683,10 +683,10 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                               disabled={busyId === user._id}
                               onClick={() => toggleBlock(user)}
                               className={cn(
-                                'rounded-xl border-white/10',
+                                'rounded-xl border-border/60',
                                 user.isBlocked
-                                  ? 'text-emerald-300 hover:bg-emerald-500/15'
-                                  : 'text-rose-300 hover:bg-rose-500/15',
+                                  ? 'text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/15'
+                                  : 'text-rose-600 dark:text-rose-300 hover:bg-rose-500/15',
                               )}
                             >
                               {user.isBlocked ? <CheckCircle2 className="size-4" /> : <Ban className="size-4" />}
@@ -715,12 +715,12 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                         <span className="truncate">{user.firstName} {user.lastName}</span>
                         {user.isAdmin && (
-                          <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
+                          <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">
                             Admin
                           </span>
                         )}
                         {user.isBlocked && (
-                          <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-300">
+                          <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-300">
                             Bloklangan
                           </span>
                         )}
@@ -732,7 +732,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                   <div className="flex gap-2">
                     <Button
                       variant="outline"
-                      className="flex-1 rounded-xl border-white/10 bg-white/5 hover:bg-white/10"
+                      className="flex-1 rounded-xl border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
                       onClick={() => openDetail(user)}
                     >
                       <SlidersHorizontal className="size-4" /> Batafsil
@@ -743,10 +743,10 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                         disabled={busyId === user._id}
                         onClick={() => toggleBlock(user)}
                         className={cn(
-                          'flex-1 rounded-xl border-white/10',
+                          'flex-1 rounded-xl border-border/60',
                           user.isBlocked
-                            ? 'text-emerald-300 hover:bg-emerald-500/15'
-                            : 'text-rose-300 hover:bg-rose-500/15',
+                            ? 'text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/15'
+                            : 'text-rose-600 dark:text-rose-300 hover:bg-rose-500/15',
                         )}
                       >
                         {user.isBlocked ? <CheckCircle2 className="size-4" /> : <Ban className="size-4" />}
@@ -759,7 +759,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
             </ul>
 
             {/* pagination */}
-            <div className="flex items-center justify-between border-t border-white/5 px-4 py-3 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
               <span>
                 {filteredSortedUsers.length} tadan {(page - 1) * PAGE_SIZE + 1}\u2013{Math.min(page * PAGE_SIZE, filteredSortedUsers.length)} ko\u2019rsatilgan
               </span>
@@ -769,7 +769,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                   size="icon"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="size-8 rounded-lg border-white/10 bg-white/5 hover:bg-white/10"
+                  className="size-8 rounded-lg border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
                 >
                   <ChevronLeft className="size-4" />
                 </Button>
@@ -781,7 +781,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                   size="icon"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="size-8 rounded-lg border-white/10 bg-white/5 hover:bg-white/10"
+                  className="size-8 rounded-lg border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
                 >
                   <ChevronRight className="size-4" />
                 </Button>
@@ -795,7 +795,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
 
   const renderAnalytics = () => (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl">
         <h3 className="text-sm font-semibold">Tahlil</h3>
         <p className="text-xs text-muted-foreground">Umumiy ko\u2019rsatkichlar asosida</p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -807,12 +807,12 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           ].map((row) => {
             const pct = Math.min(100, Math.round((row.value / row.max) * 100))
             return (
-              <div key={row.label} className="rounded-xl border border-white/5 bg-white/5 p-4">
+              <div key={row.label} className="rounded-xl border border-border/60 bg-black/5 dark:bg-white/5 p-4">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{row.label}</span>
                   <span className="font-semibold">{row.value}</span>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/5">
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/5 dark:bg-white/5">
                   <div className={cn('h-full rounded-full bg-gradient-to-r transition-all', row.tone)} style={{ width: `${pct}%` }} />
                 </div>
               </div>
@@ -820,7 +820,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           })}
         </div>
       </div>
-      <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl">
         <h3 className="text-sm font-semibold">Eslatma</h3>
         <p className="mt-2 text-xs text-muted-foreground">
           Batafsil tahlil uchun backendga qo\u2019shimcha endpointlar kerak. Hozirgi ko\u2019rsatkichlar mavjud statistika asosida hisoblanadi.
@@ -831,7 +831,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
 
   const renderSettings = () => (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl">
         <h3 className="text-sm font-semibold">Profil</h3>
         <div className="mt-4 flex items-center gap-4">
           <Avatar user={profile} className="size-14 ring-2 ring-indigo-500/40" />
@@ -842,13 +842,13 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           </div>
         </div>
       </div>
-      <div className="rounded-2xl border border-white/5 bg-white/5 p-5 backdrop-blur-xl">
+      <div className="rounded-2xl border border-border/60 bg-black/5 dark:bg-white/5 p-5 backdrop-blur-xl">
         <h3 className="text-sm font-semibold">Ilova sozlamalari</h3>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <Button
             variant="outline"
             onClick={onToggleTheme}
-            className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10"
+            className="rounded-xl border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
           >
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
             {dark ? 'Yorug\u2019 rejim' : 'Qorong\u2019i rejim'}
@@ -856,7 +856,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
           <Button
             variant="outline"
             onClick={onLogout}
-            className="rounded-xl border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+            className="rounded-xl border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
           >
             <LogOut className="size-4" />
             Tizimdan chiqish
@@ -867,7 +867,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
   )
 
   return (
-    <div className="flex min-h-dvh bg-[#07070f] text-foreground">
+    <div className="flex min-h-dvh bg-background text-foreground">
       {/* background glows */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute -top-40 -left-32 size-[30rem] rounded-full bg-indigo-600/20 blur-[120px]" />
@@ -889,11 +889,11 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* top bar */}
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/5 bg-[#0d0d18]/70 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-[#0d0d18]/70 px-4 py-3 backdrop-blur-xl sm:px-6">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
-            className="rounded-xl p-2 text-muted-foreground hover:bg-white/5 md:hidden"
+            className="rounded-xl p-2 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 md:hidden"
             aria-label="Menyu"
           >
             <LayoutDashboard className="size-5" />
@@ -915,7 +915,7 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
               size="icon"
               onClick={handleRefresh}
               title="Yangilash"
-              className="rounded-xl border-white/10 bg-white/5 hover:bg-white/10"
+              className="rounded-xl border-border/60 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
             >
               <RefreshCw className={cn(loadingUsers && 'animate-spin')} />
             </Button>
@@ -932,8 +932,8 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
 
       {/* user detail dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-2xl border-white/10 bg-[#0d0d18]/95 p-0 backdrop-blur-2xl">
-          <DialogHeader className="border-b border-white/5 bg-gradient-to-br from-indigo-500/15 via-transparent to-fuchsia-500/10 px-6 py-5 pr-12">
+        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-2xl border-border/60 bg-card/95 p-0 backdrop-blur-2xl">
+          <DialogHeader className="border-b border-border/60 bg-gradient-to-br from-indigo-500/15 via-transparent to-fuchsia-500/10 px-6 py-5 pr-12">
             <div className="flex items-center gap-3">
               <Avatar user={selectedUser} className={cn('size-12 ring-2 ring-indigo-500/40', selectedUser?.isBlocked && 'opacity-50 grayscale')} />
               <div className="min-w-0 flex-1">
@@ -950,21 +950,21 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
             {selectedUser && (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-white/5 bg-white/5 p-3">
+                  <div className="rounded-xl border border-border/60 bg-black/5 dark:bg-white/5 p-3">
                     <p className="text-[10px] uppercase text-muted-foreground">Username</p>
                     <p className="mt-1 font-medium">{selectedUser.username ? `@${selectedUser.username}` : '\u2014'}</p>
                   </div>
-                  <div className="rounded-xl border border-white/5 bg-white/5 p-3">
+                  <div className="rounded-xl border border-border/60 bg-black/5 dark:bg-white/5 p-3">
                     <p className="text-[10px] uppercase text-muted-foreground">Holat</p>
                     <p className="mt-1 font-medium">
                       {selectedUser.isBlocked ? 'Bloklangan' : selectedUser.isAdmin ? 'Admin' : 'Faol'}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-white/5 bg-white/5 p-3">
+                  <div className="rounded-xl border border-border/60 bg-black/5 dark:bg-white/5 p-3">
                     <p className="text-[10px] uppercase text-muted-foreground">Kirish usuli</p>
                     <p className="mt-1 font-medium">{selectedUser.hasGoogle ? 'Google' : 'Email'}</p>
                   </div>
-                  <div className="rounded-xl border border-white/5 bg-white/5 p-3">
+                  <div className="rounded-xl border border-border/60 bg-black/5 dark:bg-white/5 p-3">
                     <p className="text-[10px] uppercase text-muted-foreground">Ro\u2019yxatdan o\u2019tgan</p>
                     <p className="mt-1 font-medium">{formatDateTime(selectedUser.createdAt)}</p>
                   </div>
@@ -975,10 +975,10 @@ export default function AdminPanel({ token, profile, dark, onToggleTheme, onLogo
                     disabled={busyId === selectedUser._id}
                     onClick={() => toggleBlock(selectedUser)}
                     className={cn(
-                      'w-full rounded-xl border-white/10',
+                      'w-full rounded-xl border-border/60',
                       selectedUser.isBlocked
-                        ? 'text-emerald-300 hover:bg-emerald-500/15'
-                        : 'text-rose-300 hover:bg-rose-500/15',
+                        ? 'text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/15'
+                        : 'text-rose-600 dark:text-rose-300 hover:bg-rose-500/15',
                     )}
                   >
                     {selectedUser.isBlocked ? <CheckCircle2 className="size-4" /> : <Ban className="size-4" />}
